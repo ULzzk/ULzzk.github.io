@@ -57,7 +57,7 @@
     '.topics div:first-child p':'不同人的脑电信号有哪些共同规律？我关注跨被试解码，希望模型也能读懂从未参与训练的新个体的脑电信号。',
     '.topics div:last-child h3':'脑电表征学习',
     '.topics div:last-child p':'一小段波形的形态和更长时间内的变化规律，都可能包含有用的信息。我研究如何让人工智能模型同时学习不同时间尺度下的脑电特征。',
-    '#education h2':'教育经历','.degree h3':'南方科技大学','.degree p span':'生物医学工程 · 本科',
+    '#education h2':'教育经历','.degree h3':'南方科技大学','.degree p span':'生物医学工程 · 工学学士（在读）',
     '#friends h2':'友链','footer h2':'联系我','footer p':'欢迎来信讨论 TriDim、脑电解码或潜在的研究合作。',
     '.closing a span':'返回顶部','#copy-bib span':'复制 BibTeX'
   };
