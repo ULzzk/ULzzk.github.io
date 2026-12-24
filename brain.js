@@ -198,6 +198,9 @@
   let W=1280,H=960,dpr=1,viewW=640,viewH=480,last=0,t=0,frame=0,dirty=true;
   const cn=()=>root.lang.toLowerCase().startsWith('zh');
   let colors=palette(), fitScale=220,orient=null;
+  let sway=null,manualNetworkView=false;
+  const networkRest=()=>target>=.85||morph>=.85;
+  function clearSway(manual=false){sway=null;manualNetworkView=manual}
   const mixColor=(g,b)=>colors[g||0].map((v,k)=>lerp(colors[0][k],v,b));
   function axes(){const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);return [c,0,s,-v*s,u,v*c,-u*s,-v,u*c]}
   function rotated(p,m){return [m[0]*p[0]+m[2]*p[2],m[3]*p[0]+m[4]*p[1]+m[5]*p[2],m[6]*p[0]+m[7]*p[1]+m[8]*p[2]]}
@@ -471,11 +474,24 @@
     hoverLevel=motion.matches?hoverTarget:lerp(hoverLevel,hoverTarget,1-Math.exp(-dt*9));
     for(let k=0;k<3;k++)hoverPoint[k]=motion.matches?hoverGoal[k]:lerp(hoverPoint[k],hoverGoal[k],1-Math.exp(-dt*17));
     wave=motion.matches?1.25:Math.min(1.25,wave+dt*.88);
+    if(!networkRest())clearSway();
     if(!pointer&&!motion.matches){
       if(orient){yaw=lerp(yaw,orient[0],1-Math.exp(-dt*4));pitch=lerp(pitch,orient[1],1-Math.exp(-dt*4));if(Math.abs(yaw-orient[0])+Math.abs(pitch-orient[1])<.008)orient=null}
       else{yaw+=rotVelocity[0]*dt;pitch=clamp(pitch+rotVelocity[1]*dt,-1.45,1.45)}
       rotVelocity=rotVelocity.map(v=>v*Math.exp(-dt*5));
-      if(!orient&&Math.abs(rotVelocity[0])+Math.abs(rotVelocity[1])<.02&&hover===0)yaw+=dt*(morph<.25?.060:.035);
+      if(!orient&&Math.abs(rotVelocity[0])+Math.abs(rotVelocity[1])<.02&&hover===0){
+        if(networkRest()){
+          // Network's layered structure reads best from a three-quarter view.
+          // Automatic motion stays within ±11 degrees; manual views remain unrestricted.
+          if(!sway){
+            const center=manualNetworkView?yaw:-.57+Math.round((yaw+.57)/TAU)*TAU;
+            sway={center,phase:0};
+          }
+          sway.phase=(sway.phase+dt*TAU/12)%TAU;
+          const wanted=sway.center+.19*Math.sin(sway.phase);
+          yaw=lerp(yaw,wanted,1-Math.exp(-dt*3.6));
+        }else yaw+=dt*(morph<.25?.060:.035);
+      }
     }
     if(morphTravel){
       morphTravel.elapsed+=dt;
@@ -511,7 +527,7 @@
     finishIntro();
     target=clamp(value,0,1);tip.hidden=true;hover=0;hoverTarget=0;rotVelocity=[0,0];
     morphTravel=steer&&!motion.matches&&Math.abs(target-morph)>.001?{from:morph,elapsed:0,duration:1.85*(.55+.45*Math.abs(target-morph))}:null;
-    if(steer){const aim=target===1?-.57:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?.26:.13;orient=null}else orient=[near,target===1?.26:.13]}
+    if(steer){clearSway();const aim=target===1?-.57:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?.26:.13;orient=null}else orient=[near,target===1?.26:.13]}
     else orient=null;
     buttonLabel();request()
   }
@@ -536,7 +552,7 @@
   dial.addEventListener('keydown',e=>{const steps={ArrowUp:.05,ArrowRight:.05,ArrowDown:-.05,ArrowLeft:-.05,PageUp:.1,PageDown:-.1};if(e.key in steps){e.preventDefault();setMorph(Math.round(clamp(target+steps[e.key],0,1)*100)/100)}else if(e.key==='Home'||e.key==='End'){e.preventDefault();setMorph(e.key==='Home'?0:1,true)}});
   document.querySelector('#morph-cortex').addEventListener('click',()=>setMorph(0,true));
   document.querySelector('#morph-network').addEventListener('click',()=>setMorph(1,true));
-  function reset(){yaw=-.33;pitch=.13;zoom=.96;rotVelocity=[0,0];orient=null;setMorph(0);select(0);request()}
+  function reset(){clearSway();yaw=-.33;pitch=.13;zoom=.96;rotVelocity=[0,0];orient=null;setMorph(0);select(0);request()}
   document.querySelector('#reset').addEventListener('click',reset);
   function pick(x,y){
     if(morph>.12||intro<.8){pickedVertex=-1;return 0}
@@ -550,7 +566,7 @@
   let pickedVertex=-1;
   canvas.addEventListener('pointerdown',e=>{
     finishIntro();
-    hoverTarget=0;orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
+    hoverTarget=0;clearSway(networkRest());orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
   });
   canvas.addEventListener('pointermove',e=>{
     const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -584,7 +600,7 @@
   canvas.addEventListener('keydown',e=>{
     finishIntro();
     const keys={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,-.13],ArrowDown:[0,.13]};
-    if(keys[e.key]){orient=null;e.preventDefault();yaw+=keys[e.key][0];pitch=clamp(pitch+keys[e.key][1],-1.45,1.45)}
+    if(keys[e.key]){clearSway(networkRest());orient=null;e.preventDefault();yaw+=keys[e.key][0];pitch=clamp(pitch+keys[e.key][1],-1.45,1.45)}
     else if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.12,.62,1.0);
     else if(e.key==='-')zoom=clamp(zoom/1.12,.62,1.0);
     else if(e.key==='Home'){e.preventDefault();reset()}else return;request();
@@ -595,7 +611,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
