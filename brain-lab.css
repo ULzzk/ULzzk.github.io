@@ -32,10 +32,10 @@
 .neural-spectrum button:hover,.neural-spectrum button[aria-pressed=true]{color:var(--hero-ink);font-weight:600}
 .neural-spectrum button[aria-pressed=true]::before,.neural-spectrum button:hover::before{opacity:1;box-shadow:0 0 8px color-mix(in srgb,var(--dot-light) 65%,transparent)}
 :root[data-theme=dark] .neural-spectrum button[aria-pressed=true]::before,:root[data-theme=dark] .neural-spectrum button:hover::before{box-shadow:0 0 9px var(--dot)}
-.neural-morph{display:flex;align-items:center;gap:8px;justify-content:center}
-.morph-end{font-size:11px;font-weight:600;letter-spacing:.015em;color:var(--hero-hint);padding:12px 8px;border-radius:8px;min-height:38px}
+.neural-morph{display:flex;align-items:center;gap:11px;justify-content:center}
+.morph-end{font-size:12px;font-weight:600;letter-spacing:.015em;color:var(--hero-hint);padding:12px 8px;border-radius:8px;min-height:38px}
 .morph-end:hover,.morph-end[aria-pressed=true]{color:var(--hero-strong);background:var(--wash)}
-.morph-dial{position:relative;width:68px;height:68px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;outline-offset:2px;border-radius:50%}
+.morph-dial{position:relative;width:96px;height:96px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;outline-offset:2px;border-radius:50%}
 .morph-dial:active{cursor:grabbing}
 .morph-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .dial-track{stroke:var(--hero-outline);stroke-width:2.3}
@@ -43,8 +43,8 @@
 #dial-ticks{stroke:var(--hero-outline);stroke-width:1.1}
 #dial-thumb{fill:var(--blue);stroke:var(--paper);stroke-width:1.4;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--blue) 65%,transparent))}
 .dial-readout{display:grid;place-items:center;position:relative;pointer-events:none;line-height:1;color:var(--hero-strong);margin-top:3px;font-variant-numeric:tabular-nums}
-.dial-readout strong{font-size:17px;color:var(--hero-strong);letter-spacing:-.06em}.dial-readout strong span{font-size:10px;letter-spacing:0}
-.dial-readout small{font:7px/1.3 var(--mono);letter-spacing:.10em;margin-top:4px;color:var(--hero-soft)}
+.dial-readout strong{font-size:24px;color:var(--hero-strong);letter-spacing:-.06em}.dial-readout strong span{font-size:13px;letter-spacing:0}
+.dial-readout small{font:9px/1.3 var(--mono);letter-spacing:.10em;margin-top:4px;color:var(--hero-soft)}
 .morph-dial:hover .dial-track{stroke:var(--blue)}
 .morph-dial:focus-visible{outline:2px solid var(--blue)}
 .neural-morph #reset{width:30px;height:30px;font:18px/1 var(--sans);padding:0;border-radius:50%;flex:none;color:var(--hero-soft)}
@@ -58,4 +58,4 @@
 @media(prefers-reduced-motion:reduce){.neural-spectrum button{transition:none}}
 @media print{#about{background:white!important}#about .intro,#about #bio,#about #bio strong,#about #bio em{color:black}.neural-controls{display:none}}
 
-@media(max-width:540px){.neural-spectrum{max-width:330px;gap:0 12px}.neural-spectrum button{min-height:27px;font-size:10px}.morph-dial{width:63px;height:63px}.morph-end{padding:8px 9px}.brain-cinema figcaption{margin-top:2px}}
+@media(max-width:540px){.neural-spectrum{max-width:330px;gap:0 12px}.neural-spectrum button{min-height:27px;font-size:10px}.morph-dial{width:82px;height:82px}.morph-end{padding:8px 9px}.brain-cinema figcaption{margin-top:2px}}
