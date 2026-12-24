@@ -24,24 +24,29 @@
 #brain{touch-action:pan-y;cursor:grab;outline-offset:-4px}
 #brain:active{cursor:grabbing}
 #neural-tip{position:absolute;z-index:2;pointer-events:none;max-width:190px;white-space:nowrap;padding:5px 9px;border:1px solid var(--hero-outline);border-radius:5px;background:var(--paper);color:var(--ink);font:11px/1.3 var(--mono);box-shadow:0 6px 20px #102c4d20}
-.neural-controls{display:grid;gap:9px;justify-items:center;margin-top:0}
-.neural-spectrum{display:flex;gap:6px 15px;justify-content:center;flex-wrap:wrap;padding:0 6px}
+.neural-controls{display:grid;gap:3px;justify-items:center;margin-top:0}
+.neural-spectrum{display:flex;gap:3px 11px;justify-content:center;flex-wrap:wrap;padding:0 5px;max-width:100%}
 .neural-spectrum button{display:flex;gap:6px;align-items:center;padding:6px 0;white-space:nowrap;min-height:32px;font-size:11px;color:var(--hero-hint);transition:color .25s;line-height:1}
 .neural-spectrum button::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dot-light);opacity:.8;transition:opacity .2s,box-shadow .2s}
 :root[data-theme=dark] .neural-spectrum button::before{background:var(--dot)}
 .neural-spectrum button:hover,.neural-spectrum button[aria-pressed=true]{color:var(--hero-ink);font-weight:600}
 .neural-spectrum button[aria-pressed=true]::before,.neural-spectrum button:hover::before{opacity:1;box-shadow:0 0 8px color-mix(in srgb,var(--dot-light) 65%,transparent)}
 :root[data-theme=dark] .neural-spectrum button[aria-pressed=true]::before,:root[data-theme=dark] .neural-spectrum button:hover::before{box-shadow:0 0 9px var(--dot)}
-.neural-morph{display:flex;align-items:center;gap:10px;justify-content:center}
-#neural-transform{display:flex;align-items:center;gap:9px;border:1px solid var(--hero-outline);border-radius:50px;padding:5px 13px 5px 5px;background:var(--hero-button);color:var(--hero-strong);font-size:12px;font-weight:600;letter-spacing:.01em;min-height:39px;transition:border-color .2s,background .2s,box-shadow .2s}
-#neural-transform:hover{border-color:var(--blue);box-shadow:0 3px 18px color-mix(in srgb,var(--blue) 12%,transparent)}
-.transform-emblem{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--wash);color:var(--blue)}
-.transform-emblem svg{width:25px;height:25px;stroke-width:1;transition:transform .65s}
-.transform-emblem svg circle:not(.transform-orbit){fill:currentColor;stroke:none}
-.transform-orbit{stroke-dasharray:2 3;opacity:.55}
-#neural-transform[aria-pressed=true] .transform-emblem svg{transform:rotate(90deg)}
-.transform-arrow{font:15px/1 var(--mono);opacity:.55;transition:transform .25s}
-#neural-transform:hover .transform-arrow{transform:translate(1px,-2px)}
+.neural-morph{display:flex;align-items:center;gap:8px;justify-content:center}
+.morph-end{font-size:11px;font-weight:600;letter-spacing:.015em;color:var(--hero-hint);padding:12px 8px;border-radius:8px;min-height:38px}
+.morph-end:hover,.morph-end[aria-pressed=true]{color:var(--hero-strong);background:var(--wash)}
+.morph-dial{position:relative;width:68px;height:68px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;outline-offset:2px;border-radius:50%}
+.morph-dial:active{cursor:grabbing}
+.morph-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.dial-track{stroke:var(--hero-outline);stroke-width:2.3}
+.dial-progress{stroke:var(--blue);stroke-width:3.4;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--blue) 45%,transparent))}
+#dial-ticks{stroke:var(--hero-outline);stroke-width:1.1}
+#dial-thumb{fill:var(--blue);stroke:var(--paper);stroke-width:1.4;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--blue) 65%,transparent))}
+.dial-readout{display:grid;place-items:center;position:relative;pointer-events:none;line-height:1;color:var(--hero-strong);margin-top:3px;font-variant-numeric:tabular-nums}
+.dial-readout strong{font-size:17px;color:var(--hero-strong);letter-spacing:-.06em}.dial-readout strong span{font-size:10px;letter-spacing:0}
+.dial-readout small{font:7px/1.3 var(--mono);letter-spacing:.10em;margin-top:4px;color:var(--hero-soft)}
+.morph-dial:hover .dial-track{stroke:var(--blue)}
+.morph-dial:focus-visible{outline:2px solid var(--blue)}
 .neural-morph #reset{width:30px;height:30px;font:18px/1 var(--sans);padding:0;border-radius:50%;flex:none;color:var(--hero-soft)}
 .neural-morph #reset:hover{color:var(--hero-ink);background:var(--wash)}
 .brain-cinema figcaption{position:static;justify-content:center;gap:6px;color:var(--hero-soft);font-size:10px;letter-spacing:.02em;margin-top:6px}
@@ -50,5 +55,7 @@
 @media(max-width:1050px){#about .hero{grid-template-columns:46% 54%;min-height:480px}.brain-cinema.art{width:104%;margin-left:-1%}.neural-spectrum{gap:3px 10px}}
 @media(max-width:700px){#about .hero{display:block;padding:48px 0 28px}.brain-cinema.art{width:110%;max-width:520px;left:50%;transform:translateX(-50%);margin:10px 0 0}.neural-controls{gap:6px}.neural-spectrum{gap:3px 10px}.neural-spectrum button{font-size:11px}.neural-stage{aspect-ratio:4/3}}
 @media(max-width:420px){#about h1{font-size:clamp(42px,13.6vw,59px)}.neural-spectrum{gap:2px 11px;max-width:100%}.neural-spectrum button{font-size:10px}.brain-cinema.art{width:110%}.brain-cinema figcaption{font-size:9px}}
-@media(prefers-reduced-motion:reduce){.neural-spectrum button,.transform-emblem svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.neural-spectrum button{transition:none}}
 @media print{#about{background:white!important}#about .intro,#about #bio,#about #bio strong,#about #bio em{color:black}.neural-controls{display:none}}
+
+@media(max-width:540px){.neural-spectrum{max-width:330px;gap:0 12px}.neural-spectrum button{min-height:27px;font-size:10px}.morph-dial{width:63px;height:63px}.morph-end{padding:8px 9px}.brain-cinema figcaption{margin-top:2px}}

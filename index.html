@@ -15,11 +15,11 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="brain-lab.css?v=20261224c">
+  <link rel="stylesheet" href="brain-lab.css?v=20261224d">
   <script defer src="site.js"></script>
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
-  <script defer src="brain.js?v=20261224c"></script>
+  <script defer src="brain.js?v=20261224d"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -75,15 +75,22 @@
               <button type="button" data-focus="3" aria-pressed="false" style="--dot:#b5a0ff;--dot-light:#7550bd" data-en="Memory" data-zh="记忆">Memory</button>
               <button type="button" data-focus="4" aria-pressed="false" style="--dot:#ff739a;--dot-light:#bb365f" data-en="Language" data-zh="语言">Language</button>
               <button type="button" data-focus="5" aria-pressed="false" style="--dot:#6af4bb;--dot-light:#138a70" data-en="Attention" data-zh="注意">Attention</button>
+              <button type="button" data-focus="6" aria-pressed="false" style="--dot:#809dff;--dot-light:#3654a8" data-en="Hearing" data-zh="听觉">Hearing</button>
+              <button type="button" data-focus="7" aria-pressed="false" style="--dot:#e5ef76;--dot-light:#81700b" data-en="Touch" data-zh="触觉">Touch</button>
+              <button type="button" data-focus="8" aria-pressed="false" style="--dot:#ff857a;--dot-light:#ba3c29" data-en="Control" data-zh="执行控制">Control</button>
             </div>
-            <div class="neural-morph">
-              <button type="button" id="neural-transform" aria-pressed="false" aria-label="Reveal neural connections">
-                <span class="transform-emblem" aria-hidden="true">
-                  <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" class="transform-orbit"/><path d="M9 16 15 9 23 13 21 23 12 24 9 16 23 13M15 9l6 14M12 24l3-15"/><circle cx="9" cy="16" r="1.7"/><circle cx="15" cy="9" r="1.7"/><circle cx="23" cy="13" r="1.7"/><circle cx="21" cy="23" r="1.7"/><circle cx="12" cy="24" r="1.7"/></svg>
-                </span>
-                <span id="transform-label">Reveal connections</span>
-                <span class="transform-arrow" aria-hidden="true">↗</span>
-              </button>
+            <div class="neural-morph" role="group" aria-label="Continuous transformation">
+              <button type="button" class="morph-end" id="morph-cortex" data-en="Cortex" data-zh="皮层">Cortex</button>
+              <div class="morph-dial" id="neural-dial" role="slider" tabindex="0" aria-label="Morph sculpture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0% cortex">
+                <svg viewBox="0 0 72 72" aria-hidden="true">
+                  <path id="dial-track" class="dial-track" d="M17 55 A27 27 0 1 1 55 55" />
+                  <path id="dial-progress" class="dial-progress" d="M17 55 A27 27 0 1 1 55 55" pathLength="100" stroke-dasharray="0 100" />
+                  <g id="dial-ticks"></g>
+                  <circle id="dial-thumb" cx="17" cy="55" r="4"/>
+                </svg>
+                <span class="dial-readout"><strong id="morph-percent">0<span>%</span></strong><small data-en="DRAG" data-zh="拖动">DRAG</small></span>
+              </div>
+              <button type="button" class="morph-end" id="morph-network" data-en="Network" data-zh="网络">Network</button>
               <button type="button" id="reset" aria-label="Reset view" title="Reset view">↺</button>
             </div>
           </div>
