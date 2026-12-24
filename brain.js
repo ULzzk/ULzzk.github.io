@@ -161,6 +161,18 @@
   let yaw=-.33,pitch=.13,zoom=.96,morph=0,target=0,focus=0,hover=0;
   let focusWeights=[1,...Array(THEMES).fill(0)],rotVelocity=[0,0],pointer=null,dragged=false,visible=true,paused=false;
   let waveId=0,wave=1.25;
+  // One short, skippable reveal per document load. Offscreen frames do not consume it.
+  let intro=motion.matches?1:0;
+  const fract=x=>x-Math.floor(x);
+  function introFlight(x,s){return smooth((intro-.43*(.68*clamp((x+1.1)/2.2,0,1)+.32*fract(s*31.7)))/.57)}
+  function introSpark(s){return fract(s*73.31)>.968?1:0}
+  function finishIntro(){intro=1}
+  function introPos(src,q,s,flight){
+    const z=2*fract(s*59.29)-1,a=TAU*fract(s*157.17),r=Math.cbrt(fract(s*37.37)),flat=r*Math.sqrt(Math.max(0,1-z*z));
+    const star=[src[0]*.18+.96*flat*Math.cos(a),src[1]*.18+.70*flat*Math.sin(a),src[2]*.18+.70*r*z];
+    const curl=.065*Math.sin(Math.PI*flight);
+    return q.map((v,k)=>lerp(star[k],v,flight)+curl*[Math.sin(s*51),Math.cos(s*47),Math.sin(s*33)][k]);
+  }
   const waveGate=d=>smooth((wave-d+.05)/.22);
   const waveCrest=d=>Math.exp(-Math.pow((wave-d-.045)/.085,2))*(1-smooth((wave-1.05)/.20));
   let W=1280,H=960,dpr=1,viewW=640,viewH=480,last=0,t=0,frame=0,dirty=true;
@@ -182,7 +194,15 @@
     const wiggle=morph>0&&morph<1?.145*Math.max(Math.sin(lo*Math.PI),Math.sin(hi*Math.PI),lo<=.5&&hi>=.5?1:0):0;
     const ext=(a,b)=>Math.max(lerp(a,b,lo),lerp(a,b,hi))+wiggle;
     const depth=1+.17*ext(az,bz);
-    const xx=morph===0?acx+.009:morph===1?bcx:ext(ax,bx)*depth,yy=morph===0?acy+.009:morph===1?bcy:ext(ay,by)*depth;
+    let xx=morph===0?acx+.009:morph===1?bcx:ext(ax,bx)*depth,yy=morph===0?acy+.009:morph===1?bcy:ext(ay,by)*depth;
+    if(intro<1){
+      const ell=(a,b,c)=>Math.hypot(.96*a,.70*b,.70*c);
+      const ex=.18*ax+ell(...m.slice(0,3)),ey=.18*ay+ell(...m.slice(3,6)),ez=.18*az+ell(...m.slice(6,9));
+      const remain=1-smooth((intro-.43)/.57),curl=.065*Math.min(1,remain*Math.PI);
+      const extend=(a,b)=>Math.max(a,lerp(a,b,remain))+curl;
+      const persp=1+.17*extend(az,ez);
+      xx=Math.max(xx,extend(ax,ex)*persp);yy=Math.max(yy,extend(ay,ey)*persp);
+    }
     const next=Math.min((viewW*.475-7)/Math.max(.2,xx),(viewH*.47-7)/Math.max(.2,yy))*zoom;
     fitScale=motion.matches?next:Math.min(next,lerp(fitScale,next,.20));
   }
@@ -192,7 +212,8 @@
   }
   function posAt(i, morphValue){
     const j=i*STRIDE,s=particles[j+7],phase=.68*(.92*clamp((particles[j]+1.1)/2.2,0,1)+.08*s),f=smooth((morphValue-phase)/.32),wiggle=Math.sin(Math.PI*f)*.08;
-    return [lerp(particles[j],particles[j+3],f)+wiggle*Math.sin(s*57),lerp(particles[j+1],particles[j+4],f)+wiggle*Math.cos(s*49),lerp(particles[j+2],particles[j+5],f)+wiggle*Math.sin(s*29)];
+    const q=[lerp(particles[j],particles[j+3],f)+wiggle*Math.sin(s*57),lerp(particles[j+1],particles[j+4],f)+wiggle*Math.cos(s*49),lerp(particles[j+2],particles[j+5],f)+wiggle*Math.sin(s*29)];
+    return intro>=1?q:introPos([particles[j],particles[j+1],particles[j+2]],q,s,introFlight(particles[j],s));
   }
   function resize(){
     const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -205,7 +226,7 @@
       attribute vec4 a_meta,a_w1234,a_w5678,a_d1234,a_d5678;
       uniform vec3 u_x,u_y,u_z;
       uniform vec2 u_size;
-      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId;
+      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId,u_intro;
       varying mediump vec4 v_color;
       void main(){
         float a_group=a_meta.x,a_seed=a_meta.y,a_shade=a_meta.z,a_route=a_meta.w;
@@ -214,6 +235,16 @@
         if(u_morph<.001)f=0.; if(u_morph>.999)f=1.;
         float w=sin(f*3.14159)*.08;
         vec3 q=mix(a_source,a_target,f)+w*vec3(sin(a_seed*57.),cos(a_seed*49.),sin(a_seed*29.));
+        float flight=1.,spark=0.;
+        if(u_intro<1.){
+          float delay=.43*(.68*clamp((a_source.x+1.1)/2.2,0.,1.)+.32*fract(a_seed*31.7));
+          flight=smoothstep(0.,.57,u_intro-delay);
+          float z=2.*fract(a_seed*59.29)-1.,a=6.2831853*fract(a_seed*157.17);
+          float r=pow(fract(a_seed*37.37),1./3.),radial=r*sqrt(max(0.,1.-z*z));
+          vec3 star=a_source*.18+vec3(.96*radial*cos(a),.70*radial*sin(a),.70*r*z);
+          q=mix(star,q,flight)+.065*sin(flight*3.14159265)*vec3(sin(a_seed*51.),cos(a_seed*47.),sin(a_seed*33.));
+          spark=step(.968,fract(a_seed*73.31))*(1.-flight);
+        }
         vec3 p=vec3(dot(u_x,q),dot(u_y,q),dot(u_z,q));
         float depth=clamp(.5+.48*p.z,0.,1.);
         float k=u_scale*(1.+.17*p.z);
@@ -276,8 +307,11 @@
         float shade=clamp(.18+.58*a_shade+.36*depth,0.,1.);
         float alpha=(.030+.16*shade+.16*depth+.23*pow(a_seed,9.))*(.48+.52*neutral)+active*(.28+.30*pulse)+allGlow*.53+head*.55;
         alpha*=mix(.95,1.,u_theme)*mix(1.,.94,f);
+        float reveal=smoothstep(.02,.74,flight);
+        rgb=mix(rgb,mix(vec3(.16,.40,.60),vec3(.57,.85,1.),u_theme),spark*.75);
+        alpha=alpha*mix(.035,1.,reveal)+spark*.47;
         v_color=vec4(rgb,clamp(alpha,0.,.95));
-        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head)*(1.+.18*p.z);
+        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark)*(1.+.18*p.z);
       }`;
     const fragment=`
       precision mediump float; varying mediump vec4 v_color;
@@ -294,12 +328,12 @@
     for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88]]){
       const at=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,STRIDE*4,offset)
     }
-    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId'])u[name]=gl.getUniformLocation(pr,'u_'+name);
+    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro'])u[name]=gl.getUniformLocation(pr,'u_'+name);
     gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     return (m)=>{
       gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);
       gl.uniform3fv(u.x,m.slice(0,3));gl.uniform3fv(u.y,m.slice(3,6));gl.uniform3fv(u.z,m.slice(6,9));
-      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);
+      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);gl.uniform1f(u.intro,intro);
       for(let j=0;j<=THEMES;j++)gl.uniform1f(u['focus'+j],focusWeights[j]);
       gl.drawArrays(gl.POINTS,0,count);
     };
@@ -314,8 +348,11 @@
         for(let k=1;k<=THEMES;k++){const local=lerp(particles[j+9+k],route===k?1:0,f),d=k===waveId?lerp(particles[j+17+k],clamp((particles[j+3]+1.12)/2.24,0,1),f):0;const weight=local*focusWeights[k]*(k===waveId?waveGate(d):1);if(k===waveId)head=local*waveCrest(d);active+=weight;if(weight>best){best=weight;g=k}}
         const z=clamp(.5+q[2]*.48,0,1),pulse=.5+.5*Math.sin(t*1.65-particles[j]*6+particles[j+1]*4+s*1.1);
         const glow=focusWeights[0]*Math.pow(.5+.5*Math.sin(t*.9+g*1.42-particles[j]*3.7+particles[j+1]*2.2),9)*.92;
-        const alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55)*lerp(.95,1,themeMix),0,.95);
-        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head)*Math.max(.85,viewW/620)*(1+.18*q[2]);
+        let alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55)*lerp(.95,1,themeMix),0,.95);
+        const flight=intro<1?introFlight(particles[j],s):1,spark=intro<1?introSpark(s)*(1-flight):0;
+        alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;
+        if(intro<1&&alpha<.035)continue;
+        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark)*Math.max(.85,viewW/620)*(1+.18*q[2]);
         buckets[g][k].push(q[0],q[1],r);
       }
       for(let g=0;g<=THEMES;g++){
@@ -382,6 +419,7 @@
     frame=0;if(!visible||paused){last=0;return}
     const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
     if(!motion.matches)t+=dt;
+    intro=motion.matches?1:Math.min(1,intro+dt/1.45);
     wave=motion.matches?1.25:Math.min(1.25,wave+dt*.88);
     if(!pointer&&!motion.matches){
       if(orient){yaw=lerp(yaw,orient[0],1-Math.exp(-dt*4));pitch=lerp(pitch,orient[1],1-Math.exp(-dt*4));if(Math.abs(yaw-orient[0])+Math.abs(pitch-orient[1])<.008)orient=null}
@@ -399,7 +437,7 @@
   const dpoint=(value,r=27)=>{const a=(-135+270*value)*Math.PI/180;return [36+Math.sin(a)*r,36-Math.cos(a)*r]};
   for(let i=0;i<=10;i++){const a=dpoint(i/10,31),b=dpoint(i/10,i%5===0?34:33);const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',a[0]);line.setAttribute('y1',a[1]);line.setAttribute('x2',b[0]);line.setAttribute('y2',b[1]);dialTicks.append(line)}
   // Continuous chromatic transition, with contrast-adjusted day and night palettes.
-  const dialColors=[[[0,133,153],[44,102,191],[126,61,177],[178,43,118]],[[41,226,204],[74,170,255],[158,116,255],[255,106,190]]];
+  const dialColors=[[[0,133,153],[22,112,187],[66,87,191],[91,67,182]],[[41,226,204],[65,180,248],[112,143,255],[154,128,255]]];
   function dialColor(stops,value){const at=value*(stops.length-1),i=Math.min(stops.length-2,Math.floor(at));return 'rgb('+stops[i].map((v,k)=>Math.round(lerp(v,stops[i+1][k],at-i))).join(',')+')'}
   function buttonLabel(){
     const value=Math.round(target*100),p=dpoint(target);
@@ -412,12 +450,13 @@
     document.querySelector('#morph-network').setAttribute('aria-pressed',String(value===100));
   }
   function setMorph(value,steer=false){
+    finishIntro();
     target=clamp(value,0,1);tip.hidden=true;hover=0;rotVelocity=[0,0];
     if(steer){const aim=target===1?-.57:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?.26:.13;orient=null}else orient=[near,target===1?.26:.13]}
     else orient=null;
     buttonLabel();request()
   }
-  function select(id){if(id>0){if(waveId&&wave<1.25&&waveId!==id)focusWeights[waveId]*=smooth(wave);waveId=id;wave=motion.matches?1.25:0;}else{waveId=0;wave=1.25}focus=id;document.querySelectorAll('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.focus)===id)));request()}
+  function select(id){finishIntro();if(id>0){if(waveId&&wave<1.25&&waveId!==id)focusWeights[waveId]*=smooth(wave);waveId=id;wave=motion.matches?1.25:0;}else{waveId=0;wave=1.25}focus=id;document.querySelectorAll('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.focus)===id)));request()}
   document.querySelectorAll('[data-focus]').forEach(b=>b.addEventListener('click',()=>select(Number(b.dataset.focus))));
   let dialPointer=null;
   function dialValue(e){
@@ -451,6 +490,7 @@
   }
   let pickedVertex=-1;
   canvas.addEventListener('pointerdown',e=>{
+    finishIntro();
     orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
   });
   canvas.addEventListener('pointermove',e=>{
@@ -479,8 +519,9 @@
   });
   canvas.addEventListener('pointercancel',()=>{pointer=null;rotVelocity=[0,0];request()});
   canvas.addEventListener('pointerleave',()=>{hover=0;tip.hidden=true});
-  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
+  canvas.addEventListener('wheel',e=>{finishIntro();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
   canvas.addEventListener('keydown',e=>{
+    finishIntro();
     const keys={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,-.13],ArrowDown:[0,.13]};
     if(keys[e.key]){orient=null;e.preventDefault();yaw+=keys[e.key][0];pitch=clamp(pitch+keys[e.key][1],-1.45,1.45)}
     else if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.12,.62,1.0);
@@ -493,7 +534,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
