@@ -198,6 +198,7 @@
   let W=1280,H=960,dpr=1,viewW=640,viewH=480,last=0,t=0,frame=0,dirty=true;
   const cn=()=>root.lang.toLowerCase().startsWith('zh');
   let colors=palette(), fitScale=220,orient=null;
+  const NETWORK_YAW=.07,NETWORK_PITCH=.01;
   let sway=null,manualNetworkView=false;
   const networkRest=()=>target>=.85||morph>=.85;
   function clearSway(manual=false){sway=null;manualNetworkView=manual}
@@ -484,12 +485,13 @@
           // Network's layered structure reads best from a three-quarter view.
           // Automatic motion stays within ±11 degrees; manual views remain unrestricted.
           if(!sway){
-            const center=manualNetworkView?yaw:-.57+Math.round((yaw+.57)/TAU)*TAU;
+            const center=manualNetworkView?yaw:NETWORK_YAW+Math.round((yaw-NETWORK_YAW)/TAU)*TAU;
             sway={center,phase:0};
           }
           sway.phase=(sway.phase+dt*TAU/12)%TAU;
           const wanted=sway.center+.19*Math.sin(sway.phase);
           yaw=lerp(yaw,wanted,1-Math.exp(-dt*3.6));
+          if(!manualNetworkView)pitch=lerp(pitch,NETWORK_PITCH,1-Math.exp(-dt*3.6));
         }else yaw+=dt*(morph<.25?.060:.035);
       }
     }
@@ -527,7 +529,7 @@
     finishIntro();
     target=clamp(value,0,1);tip.hidden=true;hover=0;hoverTarget=0;rotVelocity=[0,0];
     morphTravel=steer&&!motion.matches&&Math.abs(target-morph)>.001?{from:morph,elapsed:0,duration:1.85*(.55+.45*Math.abs(target-morph))}:null;
-    if(steer){clearSway();const aim=target===1?-.57:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?.26:.13;orient=null}else orient=[near,target===1?.26:.13]}
+    if(steer){clearSway();const aim=target===1?NETWORK_YAW:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?NETWORK_PITCH:.13;orient=null}else orient=[near,target===1?NETWORK_PITCH:.13]}
     else orient=null;
     buttonLabel();request()
   }
