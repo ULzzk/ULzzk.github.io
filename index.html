@@ -15,9 +15,12 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="brain-lab.css?v=20261224">
   <script defer src="site.js"></script>
   <script defer src="image/cortex.js"></script>
-  <script defer src="brain.js"></script>
+  <script defer src="image/atlas.js"></script>
+  <script defer src="brain.js?v=20261224"></script>
+  <script defer src="brain-lab.js?v=20261224"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -59,12 +62,83 @@
             <a class="btn" href="https://github.com/ULzzk"><svg><use href="#github"/></svg>GitHub</a>
           </div>
         </div>
-        <figure class="art" hidden>
-          <canvas id="brain" role="img" width="1100" height="840" tabindex="0" aria-label="Cortical surface. Drag or use arrow keys to rotate, Home to reset."></canvas>
+        <figure class="art brain-lab" hidden>
+          <div class="lab-tabs" role="tablist" aria-label="Brain explorer">
+            <button type="button" id="tab-atlas" role="tab" aria-selected="true" aria-controls="atlas-stage" data-mode="atlas" data-en="Brain atlas" data-zh="大脑图谱">Brain atlas</button>
+            <button type="button" id="tab-eeg" role="tab" aria-selected="false" aria-controls="eeg-stage" data-mode="eeg" data-en="EEG explorer" data-zh="脑电探索" tabindex="-1">EEG explorer</button>
+            <button type="button" id="tab-ai" role="tab" aria-selected="false" aria-controls="ai-stage" data-mode="ai" data-en="EEG → AI" data-zh="脑电 → AI" tabindex="-1">EEG → AI</button>
+          </div>
+          <div class="lab-stage" id="atlas-stage" role="tabpanel" aria-labelledby="tab-atlas">
+            <div class="atlas-screen">
+              <canvas id="brain" role="img" width="1100" height="840" tabindex="0" aria-label="Cortical surface. Drag to rotate, click a region, use plus or minus to zoom, Home to reset."></canvas>
+              <div class="atlas-badge" data-en="68 cortical regions" data-zh="68 个皮层脑区">68 cortical regions</div>
+              <span class="atlas-hover" id="atlas-hover" hidden></span>
+            </div>
+            <div class="lab-control-row">
+              <div class="lab-segment" role="group" aria-label="Hemisphere">
+                <button type="button" data-hemi="both" aria-pressed="true" data-en="Both" data-zh="双侧">Both</button>
+                <button type="button" data-hemi="left" aria-pressed="false" data-en="Left" data-zh="左脑">Left</button>
+                <button type="button" data-hemi="right" aria-pressed="false" data-en="Right" data-zh="右脑">Right</button>
+              </div>
+              <div class="lab-view-actions">
+                <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+                <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+                <button type="button" id="brain-spin" aria-pressed="false" data-en="Rotate" data-zh="自转">Rotate</button>
+                <button type="button" id="reset" aria-label="Reset view" title="Reset view">↺</button>
+              </div>
+            </div>
+            <div class="atlas-info" id="atlas-info">
+              <label class="lab-select-label" for="region-select" data-en="Find a cortical region" data-zh="查找皮层脑区">Find a cortical region</label>
+              <select id="region-select"></select>
+              <div id="region-detail" class="lab-detail" aria-live="polite">
+                <strong data-en="Explore the cortex" data-zh="探索大脑皮层">Explore the cortex</strong>
+                <p data-en="Hover or click a region; use the dropdown to focus on it." data-zh="悬停或点击脑区，亦可通过下拉菜单定位。">Hover or click a region; use the dropdown to focus on it.</p>
+              </div>
+            </div>
+          </div>
+          <div class="lab-stage" id="eeg-stage" role="tabpanel" aria-labelledby="tab-eeg" hidden>
+            <div class="eeg-layout">
+              <div class="scalp" id="scalp" role="group" aria-label="Schematic 10–20 scalp electrodes">
+                <svg class="scalp-outline" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="101"/><path d="M110 19l10-12 10 12M19 104q-13 8-4 36M221 104q13 8 4 36M120 19v202M19 120h202" class="scalp-guide"/></svg>
+                <span class="scalp-front" data-en="Front" data-zh="前额">Front</span>
+              </div>
+              <div class="eeg-signal">
+                <div class="lab-kicker" data-en="SYNTHETIC SIGNAL" data-zh="模拟信号">SYNTHETIC SIGNAL</div>
+                <div id="eeg-name" class="lab-signal-name">Cz · Alpha</div>
+                <svg id="eeg-wave" viewBox="0 0 280 130" role="img" aria-label="Illustrative simulated EEG waveform"></svg>
+                <div class="lab-small" id="eeg-freq">8–13 Hz</div>
+              </div>
+            </div>
+            <div class="lab-segment bands" id="eeg-bands" role="group" aria-label="EEG frequency band"></div>
+            <div class="eeg-spectrum-card">
+              <div class="lab-kicker" data-en="MAGNITUDE SPECTRUM · SIMULATED" data-zh="幅度谱 · 模拟信号">MAGNITUDE SPECTRUM · SIMULATED</div>
+              <svg id="eeg-spectrum" viewBox="0 0 480 93" role="img" aria-label="Magnitude spectrum of the simulated EEG signal"></svg>
+            </div>
+            <div class="lab-detail"><strong id="eeg-detail-title">Cz · Central midline</strong><p id="eeg-detail">Click an electrode and change the frequency band.</p></div>
+            <div class="lab-small lab-note" data-en="Schematic 10–20 scalp positions, not cortical sources. Signal is simulated, not a recording." data-zh="10–20 头皮电极位置示意，不代表皮层信号源。波形为模拟数据，并非真实记录。">Schematic 10–20 scalp positions, not cortical sources. Signal is simulated, not a recording.</div>
+          </div>
+          <div class="lab-stage" id="ai-stage" role="tabpanel" aria-labelledby="tab-ai" hidden>
+            <div class="lab-kicker ai-kicker" data-en="STRUCTURE-PRESERVING EEG REPRESENTATION" data-zh="保留结构的脑电表征">STRUCTURE-PRESERVING EEG REPRESENTATION</div>
+            <svg id="tri-visual" viewBox="0 0 440 270" role="img" aria-label="Interactive schematic of EEG tokenization and the three TriDim axes"></svg>
+            <label class="lab-select-label" for="tri-progress" data-en="Explore the representation" data-zh="探索表征过程">Explore the representation</label>
+            <input id="tri-progress" type="range" min="0" max="100" value="0" step="1" aria-label="EEG to tensor progress">
+            <div class="tri-steps" role="group" aria-label="Representation stages">
+              <button type="button" data-step="0" aria-pressed="true" data-en="EEG" data-zh="脑电">EEG</button>
+              <button type="button" data-step="33" aria-pressed="false" data-en="Patches" data-zh="切片">Patches</button>
+              <button type="button" data-step="66" aria-pressed="false" data-en="3 axes" data-zh="三轴">3 axes</button>
+              <button type="button" data-step="100" aria-pressed="false" data-en="Attention" data-zh="注意力">Attention</button>
+            </div>
+            <div class="lab-segment tri-axis" id="tri-axes" role="group" aria-label="Highlight an axis">
+              <button type="button" data-axis="c" aria-pressed="true" data-en="Channels" data-zh="通道">Channels</button>
+              <button type="button" data-axis="s" aria-pressed="false" data-en="Within patch" data-zh="片段内">Within patch</button>
+              <button type="button" data-axis="l" aria-pressed="false" data-en="Across patches" data-zh="片段间">Across patches</button>
+            </div>
+            <div class="lab-detail"><strong id="tri-title">Multichannel EEG</strong><p id="tri-detail">Each trace is a channel, with time from left to right.</p></div>
+            <p class="lab-small lab-note" data-en="Conceptual animation of the published TriDim idea, not measured attention or model output." data-zh="已公开 TriDim 思想的示意动画，并非实测注意力或模型输出。">Conceptual animation of the published TriDim idea, not measured attention or model output.</p>
+          </div>
           <figcaption>
-            <svg viewBox="0 0 24 24"><path d="M8 9 4 12l4 3M16 9l4 3-4 3M4 12h16M12 3v3m0 12v3"/></svg>
-            <span>Drag to rotate</span>
-            <button id="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 1.5 9"/></svg></button>
+            <span id="brain-caption">Drag to rotate · click to inspect</span>
+            <span class="lab-source" id="brain-source">fsaverage5 · Desikan–Killiany</span>
           </figcaption>
         </figure>
       </div>
