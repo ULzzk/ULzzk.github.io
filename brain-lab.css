@@ -39,13 +39,15 @@
 .morph-dial:active{cursor:grabbing}
 .morph-dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .dial-track{stroke:var(--hero-outline);stroke-width:2.3}
-.dial-progress{stroke:var(--blue);stroke-width:3.4;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--blue) 45%,transparent))}
+.morph-dial{--dial-color:var(--dial-light,#008599)}
+:root[data-theme=dark] .morph-dial{--dial-color:var(--dial-dark,#29e2cc)}
+.dial-progress{stroke:var(--dial-color);stroke-width:3.4;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--dial-color) 45%,transparent))}
 #dial-ticks{stroke:var(--hero-outline);stroke-width:1.1}
-#dial-thumb{fill:var(--blue);stroke:var(--paper);stroke-width:1.4;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--blue) 65%,transparent))}
+#dial-thumb{fill:var(--dial-color);stroke:var(--paper);stroke-width:1.4;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--dial-color) 65%,transparent))}
 .dial-readout{display:grid;place-items:center;position:relative;pointer-events:none;line-height:1;color:var(--hero-strong);margin-top:3px;font-variant-numeric:tabular-nums}
-.dial-readout strong{font-size:24px;color:var(--hero-strong);letter-spacing:-.06em}.dial-readout strong span{font-size:13px;letter-spacing:0}
+.dial-readout strong{font-size:24px;color:var(--dial-color);letter-spacing:-.06em}.dial-readout strong span{font-size:13px;letter-spacing:0}
 .dial-readout small{font:9px/1.3 var(--mono);letter-spacing:.10em;margin-top:4px;color:var(--hero-soft)}
-.morph-dial:hover .dial-track{stroke:var(--blue)}
+.morph-dial:hover .dial-track{stroke:color-mix(in srgb,var(--dial-color) 42%,var(--hero-outline))}
 .morph-dial:focus,.morph-dial:focus-visible{outline:none;box-shadow:none}
 .neural-morph #reset{width:30px;height:30px;font:18px/1 var(--sans);padding:0;border-radius:50%;flex:none;color:var(--hero-soft)}
 .neural-morph #reset:hover{color:var(--hero-ink);background:var(--wash)}

@@ -66,6 +66,39 @@
   for(let i=0;i<V;i++){
     const p=[(124-mesh[i*4+1])/120,(132-mesh[i*4+2])/120,(128-mesh[i*4])/120];pos.set(p,i*3);vw.set(weights(labels[i],p),i*THEMES);
   }
+  // For each illustrative theme, seed an actual vertex within the strongest weighted
+  // cortical patch on each hemisphere. Mesh-edge distances follow the folded surface,
+  // not projected screen coordinates; this animation is not a physiological propagation model.
+  const arrival=new Float32Array(V*THEMES),adj=Array.from({length:V},()=>[]);
+  for(let off=0;off<=N;off+=N)for(let j=0;j<face.length;j+=3){
+    for(let k=0;k<3;k++){
+      const a=off+face[j+k],b=off+face[j+(k+1)%3];
+      const d=Math.hypot(pos[a*3]-pos[b*3],pos[a*3+1]-pos[b*3+1],pos[a*3+2]-pos[b*3+2]);
+      adj[a].push(b,d);adj[b].push(a,d);
+    }
+  }
+  for(let g=0;g<THEMES;g++)for(let off=0;off<=N;off+=N){
+    let peak=0;
+    for(let i=off;i<off+N;i++)peak=Math.max(peak,vw[i*THEMES+g]);
+    if(peak===0)continue;
+    let sum=0,c=[0,0,0];
+    for(let i=off;i<off+N;i++){
+      const w=Math.pow(vw[i*THEMES+g]/peak,5);sum+=w;
+      for(let k=0;k<3;k++)c[k]+=w*pos[i*3+k];
+    }
+    c=c.map(v=>v/sum);let seed=off,best=Infinity;
+    for(let i=off;i<off+N;i++)if(vw[i*THEMES+g]>.77*peak){
+      const d=Math.hypot(...c.map((v,k)=>v-pos[i*3+k]));if(d<best){best=d;seed=i}
+    }
+    const dist=new Float64Array(N).fill(Infinity),heap=[];
+    function push(i,d){let k=heap.length;heap.push([i,d]);while(k>0){const p=(k-1)>>1;if(heap[p][1]<=d)break;heap[k]=heap[p];k=p}heap[k]=[i,d]}
+    function pop(){const first=heap[0],end=heap.pop();if(heap.length){let k=0;while(k*2+1<heap.length){let l=k*2+1;if(l+1<heap.length&&heap[l+1][1]<heap[l][1])l++;if(heap[l][1]>=end[1])break;heap[k]=heap[l];k=l}heap[k]=end}return first}
+    dist[seed-off]=0;push(seed,0);
+    while(heap.length){const [i,d]=pop();if(d!==dist[i-off])continue;const a=adj[i];for(let j=0;j<a.length;j+=2){const b=a[j],v=d+a[j+1];if(v<dist[b-off]){dist[b-off]=v;push(b,v)}}}
+    let far=.05;
+    for(let i=off;i<off+N;i++)if(vw[i*THEMES+g]>.06*peak&&Number.isFinite(dist[i-off]))far=Math.max(far,dist[i-off]);
+    for(let i=off;i<off+N;i++)arrival[i*THEMES+g]=Math.min(1,dist[i-off]/far);
+  }
   // Original spatial topology: eight parallel streams → local integration → shared readout.
   // Cylindrical cross-sections provide genuine depth; edges follow deterministic stage roles.
   const nodes=[],layerNodes=[[],[],[],[]],edges=[];
@@ -87,13 +120,13 @@
     for(const a of aa)edge(a,b,g);edge(b,c,g);
     for(const out of layerNodes[3])edge(c,out,g);
   }
-  const STRIDE=18,packed=[],routes=Array.from({length:THEMES+1},()=>[]);
-  function add(p,id,shade){
+  const STRIDE=26,packed=[],routes=Array.from({length:THEMES+1},()=>[]);
+  function add(p,id,shade,delays){
     const w=weights(id,p),g=primary(w),j=packed.length;
     // Target lane is distinct from biological selectivity: neutral points supply the abstraction.
-    packed.push(...p,0,0,0,g,rand(),shade,0,...w);routes[g].push(j);
+    packed.push(...p,0,0,0,g,rand(),shade,0,...w,...delays);routes[g].push(j);
   }
-  for(let i=0;i<V;i++)add([pos[i*3],pos[i*3+1],pos[i*3+2]],labels[i],mesh[i*4+3]/255);
+  for(let i=0;i<V;i++)add([pos[i*3],pos[i*3+1],pos[i*3+2]],labels[i],mesh[i*4+3]/255,arrival.subarray(i*THEMES,(i+1)*THEMES));
   for(let off=0;off<=N;off+=N)for(let f=0;f<face.length;f+=3){
     const a=off+face[f],b=off+face[f+1],c=off+face[f+2], A=a*3,B=b*3,C=c*3;
     const dx=pos[B]-pos[A],dy=pos[B+1]-pos[A+1],dz=pos[B+2]-pos[A+2];
@@ -103,7 +136,8 @@
     for(let j=0;j<count;j++){
       let u=rand(),v=rand();if(u+v>1){u=1-u;v=1-v}
       const w=1-u-v,id=labels[u>=v&&u>=w?b:v>=w?c:a];
-      add([pos[A]+u*dx+v*ex,pos[A+1]+u*dy+v*ey,pos[A+2]+u*dz+v*ez],id,(w*mesh[a*4+3]+u*mesh[b*4+3]+v*mesh[c*4+3])/255);
+      const delays=Array.from({length:THEMES},(_,g)=>w*arrival[a*THEMES+g]+u*arrival[b*THEMES+g]+v*arrival[c*THEMES+g]);
+      add([pos[A]+u*dx+v*ex,pos[A+1]+u*dy+v*ey,pos[A+2]+u*dz+v*ez],id,(w*mesh[a*4+3]+u*mesh[b*4+3]+v*mesh[c*4+3])/255,delays);
     }
   }
   // Allocate anatomically associated points to their matching conceptual stream.
@@ -126,6 +160,9 @@
   const particles=new Float32Array(packed), count=particles.length/STRIDE;
   let yaw=-.33,pitch=.13,zoom=.96,morph=0,target=0,focus=0,hover=0;
   let focusWeights=[1,...Array(THEMES).fill(0)],rotVelocity=[0,0],pointer=null,dragged=false,visible=true,paused=false;
+  let waveId=0,wave=1.25;
+  const waveGate=d=>smooth((wave-d+.05)/.22);
+  const waveCrest=d=>Math.exp(-Math.pow((wave-d-.045)/.085,2))*(1-smooth((wave-1.05)/.20));
   let W=1280,H=960,dpr=1,viewW=640,viewH=480,last=0,t=0,frame=0,dirty=true;
   const cn=()=>root.lang.toLowerCase().startsWith('zh');
   let colors=palette(), fitScale=220,orient=null;
@@ -165,10 +202,10 @@
   function gpu(gl){
     const vertex=`
       attribute vec3 a_source,a_target;
-      attribute vec4 a_meta,a_w1234,a_w5678;
+      attribute vec4 a_meta,a_w1234,a_w5678,a_d1234,a_d5678;
       uniform vec3 u_x,u_y,u_z;
       uniform vec2 u_size;
-      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme;
+      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId;
       varying mediump vec4 v_color;
       void main(){
         float a_group=a_meta.x,a_seed=a_meta.y,a_shade=a_meta.z,a_route=a_meta.w;
@@ -200,6 +237,28 @@
         float w6=mix(a_w5678.y,1.-step(.5,abs(route-6.)),f);
         float w7=mix(a_w5678.z,1.-step(.5,abs(route-7.)),f);
         float w8=mix(a_w5678.w,1.-step(.5,abs(route-8.)),f);
+        // A narrow leading band lights the selected theme; the lit area stays behind it.
+        float dist=0.,local=0.;
+        if(abs(u_waveId-1.)<.5){dist=a_d1234.x;local=w1;}
+        else if(abs(u_waveId-2.)<.5){dist=a_d1234.y;local=w2;}
+        else if(abs(u_waveId-3.)<.5){dist=a_d1234.z;local=w3;}
+        else if(abs(u_waveId-4.)<.5){dist=a_d1234.w;local=w4;}
+        else if(abs(u_waveId-5.)<.5){dist=a_d5678.x;local=w5;}
+        else if(abs(u_waveId-6.)<.5){dist=a_d5678.y;local=w6;}
+        else if(abs(u_waveId-7.)<.5){dist=a_d5678.z;local=w7;}
+        else if(abs(u_waveId-8.)<.5){dist=a_d5678.w;local=w8;}
+        dist=mix(dist,clamp((a_target.x+1.12)/2.24,0.,1.),f);
+        float gate=smoothstep(-.05,.17,u_wave-dist);
+        float h=(u_wave-dist-.045)/.085;
+        float head=(1.-smoothstep(1.05,1.25,u_wave))*exp(-h*h)*local;
+        if(abs(u_waveId-1.)<.5)w1*=gate;
+        if(abs(u_waveId-2.)<.5)w2*=gate;
+        if(abs(u_waveId-3.)<.5)w3*=gate;
+        if(abs(u_waveId-4.)<.5)w4*=gate;
+        if(abs(u_waveId-5.)<.5)w5*=gate;
+        if(abs(u_waveId-6.)<.5)w6*=gate;
+        if(abs(u_waveId-7.)<.5)w7*=gate;
+        if(abs(u_waveId-8.)<.5)w8*=gate;
         vec3 accent=base;
         if(g>.5&&g<1.5)accent=c1;else if(g>1.5&&g<2.5)accent=c2;else if(g>2.5&&g<3.5)accent=c3;else if(g>3.5&&g<4.5)accent=c4;else if(g>4.5&&g<5.5)accent=c5;else if(g>5.5&&g<6.5)accent=c6;else if(g>6.5&&g<7.5)accent=c7;else if(g>7.5)accent=c8;
         vec3 lane=route<1.5?c1:route<2.5?c2:route<3.5?c3:route<4.5?c4:route<5.5?c5:route<6.5?c6:route<7.5?c7:c8;
@@ -213,11 +272,12 @@
         float allGlow=neutral*pow(.5+.5*sin(u_time*.9+mix(g,route,f)*1.42-a_source.x*3.7+a_source.y*2.2),9.)*.92;
         vec3 rgb=mix(base,accent,clamp(active*.98+allGlow,0.,1.));
         rgb=mix(rgb,mix(vec3(.10,.20,.33),vec3(.96,.98,1.),u_theme),pow(a_seed,21.)*(.42+.30*f));
+        rgb=mix(rgb,mix(accent*.72,mix(accent,vec3(.95,.99,1.),.60),u_theme),clamp(head*.86,0.,1.));
         float shade=clamp(.18+.58*a_shade+.36*depth,0.,1.);
-        float alpha=(.030+.16*shade+.16*depth+.23*pow(a_seed,9.))*(.48+.52*neutral)+active*(.28+.30*pulse)+allGlow*.53;
+        float alpha=(.030+.16*shade+.16*depth+.23*pow(a_seed,9.))*(.48+.52*neutral)+active*(.28+.30*pulse)+allGlow*.53+head*.55;
         alpha*=mix(.95,1.,u_theme)*mix(1.,.94,f);
         v_color=vec4(rgb,clamp(alpha,0.,.95));
-        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f)*(1.+.18*p.z);
+        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head)*(1.+.18*p.z);
       }`;
     const fragment=`
       precision mediump float; varying mediump vec4 v_color;
@@ -231,15 +291,15 @@
     if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
     gl.useProgram(pr);
     const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,particles,gl.STATIC_DRAW);
-    for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56]]){
+    for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88]]){
       const at=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,STRIDE*4,offset)
     }
-    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme'])u[name]=gl.getUniformLocation(pr,'u_'+name);
+    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId'])u[name]=gl.getUniformLocation(pr,'u_'+name);
     gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     return (m)=>{
       gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);
       gl.uniform3fv(u.x,m.slice(0,3));gl.uniform3fv(u.y,m.slice(3,6));gl.uniform3fv(u.z,m.slice(6,9));
-      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));
+      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);
       for(let j=0;j<=THEMES;j++)gl.uniform1f(u['focus'+j],focusWeights[j]);
       gl.drawArrays(gl.POINTS,0,count);
     };
@@ -250,12 +310,12 @@
       const buckets=Array.from({length:THEMES+1},()=>Array.from({length:6},()=>[]));
       for(let i=0;i<count;i+=2){
         const j=i*STRIDE,s=particles[j+7],q=project(posAt(i,morph),m),route=particles[j+9],phase=.68*(.92*clamp((particles[j]+1.1)/2.2,0,1)+.08*s),f=smooth((morph-phase)/.32);
-        let g=f>.5?route:particles[j+6],active=0,best=0;
-        for(let k=1;k<=THEMES;k++){const weight=lerp(particles[j+9+k],route===k?1:0,f)*focusWeights[k];active+=weight;if(weight>best){best=weight;g=k}}
+        let g=f>.5?route:particles[j+6],active=0,best=0,head=0;
+        for(let k=1;k<=THEMES;k++){const local=lerp(particles[j+9+k],route===k?1:0,f),d=k===waveId?lerp(particles[j+17+k],clamp((particles[j+3]+1.12)/2.24,0,1),f):0;const weight=local*focusWeights[k]*(k===waveId?waveGate(d):1);if(k===waveId)head=local*waveCrest(d);active+=weight;if(weight>best){best=weight;g=k}}
         const z=clamp(.5+q[2]*.48,0,1),pulse=.5+.5*Math.sin(t*1.65-particles[j]*6+particles[j+1]*4+s*1.1);
         const glow=focusWeights[0]*Math.pow(.5+.5*Math.sin(t*.9+g*1.42-particles[j]*3.7+particles[j+1]*2.2),9)*.92;
-        const alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53)*lerp(.95,1,themeMix),0,.95);
-        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow)*Math.max(.85,viewW/620)*(1+.18*q[2]);
+        const alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55)*lerp(.95,1,themeMix),0,.95);
+        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head)*Math.max(.85,viewW/620)*(1+.18*q[2]);
         buckets[g][k].push(q[0],q[1],r);
       }
       for(let g=0;g<=THEMES;g++){
@@ -291,7 +351,7 @@
     }
     const ordered=edges.map(e=>({e,z:(rotated(p[e.a.index],m)[2]+rotated(p[e.b.index],m)[2])/2})).sort((a,b)=>a.z-b.z);
     for(const {e,z} of ordered){
-      const active=focusWeights[e.g],all=focusWeights[0],pulse=all*(.18+.35*Math.pow(.5+.5*Math.sin(t*.95+e.g*1.25),3))+active*.82;
+      const active=focusWeights[e.g]*(e.g===waveId?waveGate((e.stage+.5)/3.6):1),all=focusWeights[0],pulse=all*(.18+.35*Math.pow(.5+.5*Math.sin(t*.95+e.g*1.25),3))+active*.82;
       const c=mixColor(e.g,clamp(.10+.80*active+.65*all,0,1));
       const ready=smooth(Math.min(stages[e.a.index],stages[e.b.index]));if(ready<.015)continue;
       const depth=clamp(.70+.30*z,.38,1.18),alpha=(.13+.30*all+.50*active)*reveal*depth*ready;
@@ -310,7 +370,7 @@
     const projected=nodes.map(n=>({n,q:project(p[n.index],m)})).sort((a,b)=>a.q[2]-b.q[2]);
     for(const {n,q} of projected){
       const ready=stages[n.index];if(ready<.03)continue;
-      const active=n.g?focusWeights[n.g]:Math.max(...focusWeights.slice(1))*.65;
+      const active=n.g?focusWeights[n.g]*(n.g===waveId?waveGate(n.l/3.3):1):Math.max(...focusWeights.slice(1))*.65*(waveId?waveGate(.95):1);
       const c=mixColor(n.g,.20+.75*active+.25*focusWeights[0]),depth=clamp(1+.30*q[2],.65,1.35),r=(11+7*active)*depth;
       const halo=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],r);halo.addColorStop(0,rgba(c,(.42+.34*active)*reveal*ready));halo.addColorStop(.32,rgba(c,(.11+.18*active)*reveal*ready));halo.addColorStop(1,rgba(c,0));lc.fillStyle=halo;lc.fillRect(q[0]-r,q[1]-r,2*r,2*r);
       lc.strokeStyle=rgba(c,(.26+.42*active)*reveal*ready);lc.lineWidth=.65;lc.beginPath();lc.arc(q[0],q[1],(5.2+active)*depth,0,TAU);lc.stroke();
@@ -322,6 +382,7 @@
     frame=0;if(!visible||paused){last=0;return}
     const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
     if(!motion.matches)t+=dt;
+    wave=motion.matches?1.25:Math.min(1.25,wave+dt*.88);
     if(!pointer&&!motion.matches){
       if(orient){yaw=lerp(yaw,orient[0],1-Math.exp(-dt*4));pitch=lerp(pitch,orient[1],1-Math.exp(-dt*4));if(Math.abs(yaw-orient[0])+Math.abs(pitch-orient[1])<.008)orient=null}
       else{yaw+=rotVelocity[0]*dt;pitch=clamp(pitch+rotVelocity[1]*dt,-1.45,1.45)}
@@ -337,12 +398,16 @@
   const dialProgress=document.querySelector('#dial-progress'),dialThumb=document.querySelector('#dial-thumb'),dialTicks=document.querySelector('#dial-ticks');
   const dpoint=(value,r=27)=>{const a=(-135+270*value)*Math.PI/180;return [36+Math.sin(a)*r,36-Math.cos(a)*r]};
   for(let i=0;i<=10;i++){const a=dpoint(i/10,31),b=dpoint(i/10,i%5===0?34:33);const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1',a[0]);line.setAttribute('y1',a[1]);line.setAttribute('x2',b[0]);line.setAttribute('y2',b[1]);dialTicks.append(line)}
+  // Continuous chromatic transition, with contrast-adjusted day and night palettes.
+  const dialColors=[[[0,133,153],[44,102,191],[126,61,177],[178,43,118]],[[41,226,204],[74,170,255],[158,116,255],[255,106,190]]];
+  function dialColor(stops,value){const at=value*(stops.length-1),i=Math.min(stops.length-2,Math.floor(at));return 'rgb('+stops[i].map((v,k)=>Math.round(lerp(v,stops[i+1][k],at-i))).join(',')+')'}
   function buttonLabel(){
     const value=Math.round(target*100),p=dpoint(target);
     dial.setAttribute('aria-valuenow',String(value));dial.setAttribute('aria-label',cn()?'连续变形旋钮':'Continuous morph dial');
     dial.setAttribute('aria-valuetext',cn()?value+'% 网络形态':value+'% network form');dial.title=cn()?'沿圆弧拖动，或用方向键微调':'Drag around the arc, or use arrow keys';
     document.querySelector('#morph-percent').innerHTML=value+'<span>%</span>';
-    dialProgress.setAttribute('stroke-dasharray',value+' 100');dialThumb.setAttribute('cx',p[0]);dialThumb.setAttribute('cy',p[1]);
+    dial.style.setProperty('--dial-light',dialColor(dialColors[0],target));dial.style.setProperty('--dial-dark',dialColor(dialColors[1],target));
+    dialProgress.setAttribute('stroke-dasharray',value+' 100');dialProgress.style.opacity=target===0?'0':'1';dialThumb.setAttribute('cx',p[0]);dialThumb.setAttribute('cy',p[1]);
     document.querySelector('#morph-cortex').setAttribute('aria-pressed',String(value===0));
     document.querySelector('#morph-network').setAttribute('aria-pressed',String(value===100));
   }
@@ -352,7 +417,7 @@
     else orient=null;
     buttonLabel();request()
   }
-  function select(id){focus=id;document.querySelectorAll('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.focus)===id)));request()}
+  function select(id){if(id>0){if(waveId&&wave<1.25&&waveId!==id)focusWeights[waveId]*=smooth(wave);waveId=id;wave=motion.matches?1.25:0;}else{waveId=0;wave=1.25}focus=id;document.querySelectorAll('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.focus)===id)));request()}
   document.querySelectorAll('[data-focus]').forEach(b=>b.addEventListener('click',()=>select(Number(b.dataset.focus))));
   let dialPointer=null;
   function dialValue(e){
@@ -428,7 +493,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
