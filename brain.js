@@ -161,6 +161,26 @@
   let yaw=-.33,pitch=.13,zoom=.96,morph=0,target=0,focus=0,hover=0;
   let focusWeights=[1,...Array(THEMES).fill(0)],rotVelocity=[0,0],pointer=null,dragged=false,visible=true,paused=false;
   let waveId=0,wave=1.25;
+  let hoverPoint=[0,0,0],hoverGoal=[0,0,0],hoverLevel=0,hoverTarget=0,morphTravel=null;
+  const settle=(x,seed,m)=>smooth((m-.57*(.92*clamp((x+1.1)/2.2,0,1)+.08*seed))/.43);
+  const fine=f=>smooth((f-.62)/.38);
+  // A continuous two-stage route through eight loose, curved stream bundles before
+  // refining into individual nodes. This is an abstract multiscale representation.
+  function coarsePoint(src,dst,route,seed){
+    const x=clamp(lerp(src[0],dst[0],.39)+.31*(2*fract(seed*19.73)-1),-1.13,1.13),a=(route-1)*TAU/THEMES-.38+.22*Math.sin(x*2.2);
+    const rad=.53+.095*Math.cos(x*1.8)+.032*Math.sin(seed*91);
+    return [x,rad*Math.cos(a)+.042*Math.cos(seed*73),.83*rad*Math.sin(a)+.038*Math.sin(seed*67)];
+  }
+  function multiscale(src,dst,route,seed,f){
+    if(f<=0)return src.slice();if(f>=1)return dst.slice();
+    const c=coarsePoint(src,dst,route,seed),u=smooth(f/.32),v=fine(f),curl=.035*Math.sin(Math.PI*f);
+    return [lerp(lerp(src[0],c[0],u),dst[0],v)+curl*Math.sin(seed*57),lerp(lerp(src[1],c[1],u),dst[1],v)+curl*Math.cos(seed*49),lerp(lerp(src[2],c[2],u),dst[2],v)+curl*Math.sin(seed*29)];
+  }
+  // Slow visual envelopes inspired by multiple spatial scales; not a measured EEG trace.
+  function rhythm(x,y,z){return .60*Math.sin(t*.79-x*3.2)+.27*Math.sin(t*1.48+y*6.1)+.13*Math.sin(t*2.65-z*10.3)}
+  function relayClock(g){return ((t*.93-(g-1)*.43)%4.2+4.2)%4.2}
+  function relayArrival(g,l){const at=l===0?.25:.25+(l-1)*1.05+.82,d=(relayClock(g)-at)/.16;return motion.matches?0:Math.exp(-d*d)}
+
   // One short, skippable reveal per document load. Offscreen frames do not consume it.
   let intro=motion.matches?1:0;
   const fract=x=>x-Math.floor(x);
@@ -181,60 +201,76 @@
   const mixColor=(g,b)=>colors[g||0].map((v,k)=>lerp(colors[0][k],v,b));
   function axes(){const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);return [c,0,s,-v*s,u,v*c,-u*s,-v,u*c]}
   function rotated(p,m){return [m[0]*p[0]+m[2]*p[2],m[3]*p[0]+m[4]*p[1]+m[5]*p[2],m[6]*p[0]+m[7]*p[1]+m[8]*p[2]]}
-  function fit(m){
-    // Tight bounds for both shapes under arbitrary rotations. Bound intermediate particles
-    // with a conservative interpolation interval including their curl and perspective.
-    let ax=0,ay=0,az=0,bx=0,by=0,bz=0,acx=0,acy=0,bcx=0,bcy=0;
-    for(let i=0;i<V;i++){const j=i*3,x=pos[j],y=pos[j+1],z=pos[j+2];
-      const X=m[0]*x+m[2]*z,Y=m[3]*x+m[4]*y+m[5]*z,Z=m[6]*x+m[7]*y+m[8]*z;
-      ax=Math.max(ax,Math.abs(X));ay=Math.max(ay,Math.abs(Y));az=Math.max(az,Math.abs(Z));acx=Math.max(acx,Math.abs(X)*(1+.17*Z));acy=Math.max(acy,Math.abs(Y)*(1+.17*Z))}
-    for(const n of nodes){const q=rotated(n.p,m),r=.102;bx=Math.max(bx,Math.abs(q[0])+r);by=Math.max(by,Math.abs(q[1])+r);bz=Math.max(bz,Math.abs(q[2])+r);bcx=Math.max(bcx,(Math.abs(q[0])+r)*(1+.17*(q[2]+r)));bcy=Math.max(bcy,(Math.abs(q[1])+r)*(1+.17*(q[2]+r)))}
-    const lo=morph<=0?0:morph>=1?1:smooth((morph-.68)/.32);
-    const hi=morph<=0?0:morph>=1?1:smooth(morph/.32);
-    const wiggle=morph>0&&morph<1?.145*Math.max(Math.sin(lo*Math.PI),Math.sin(hi*Math.PI),lo<=.5&&hi>=.5?1:0):0;
-    const ext=(a,b)=>Math.max(lerp(a,b,lo),lerp(a,b,hi))+wiggle;
-    const depth=1+.17*ext(az,bz);
-    let xx=morph===0?acx+.009:morph===1?bcx:ext(ax,bx)*depth,yy=morph===0?acy+.009:morph===1?bcy:ext(ay,by)*depth;
-    if(intro<1){
-      const ell=(a,b,c)=>Math.hypot(.96*a,.70*b,.70*c);
-      const ex=.18*ax+ell(...m.slice(0,3)),ey=.18*ay+ell(...m.slice(3,6)),ez=.18*az+ell(...m.slice(6,9));
-      const remain=1-smooth((intro-.43)/.57),curl=.065*Math.min(1,remain*Math.PI);
-      const extend=(a,b)=>Math.max(a,lerp(a,b,remain))+curl;
-      const persp=1+.17*extend(az,ez);
-      xx=Math.max(xx,extend(ax,ex)*persp);yy=Math.max(yy,extend(ay,ey)*persp);
+  // Measure the same rotating particle silhouette at every phase, including the
+  // final frame. Stable endpoint envelopes prevent the camera from zooming in
+  // on the tighter intermediate bundles. No change of fitting formula at 0/100%.
+  let fitReady=false;
+  function fit(m,dt){
+    let mx=0,my=0,ax=0,ay=0,bx=0,by=0;
+    // Deterministic dense sample of surface and interior points with extra margin.
+    for(let i=0;i<count;i+=17){
+      const j=i*STRIDE,p=rotated(posAt(i,morph),m),z=1+.17*p[2];
+      mx=Math.max(mx,Math.abs(p[0])*z);my=Math.max(my,Math.abs(p[1])*z);
+      const a=rotated([particles[j],particles[j+1],particles[j+2]],m),k=1+.17*a[2];
+      ax=Math.max(ax,Math.abs(a[0])*k);ay=Math.max(ay,Math.abs(a[1])*k);
     }
+    for(const n of nodes){
+      const q=rotated(n.p,m),r=.108,persp=1+.17*(q[2]+r);
+      bx=Math.max(bx,(Math.abs(q[0])+r)*persp);by=Math.max(by,(Math.abs(q[1])+r)*persp);
+      const f=settle(n.source[0],.5,morph),ready=fine(f);
+      if(ready>0){
+        const p=rotated(multiscale(n.source,n.p,n.g||1,n.seed,f),m),rad=.115*ready,k=1+.17*(p[2]+rad);
+        mx=Math.max(mx,(Math.abs(p[0])+rad)*k);my=Math.max(my,(Math.abs(p[1])+rad)*k);
+      }
+    }
+    const blend=smooth(morph),xx=Math.max(mx,lerp(ax,bx,blend))+.065,yy=Math.max(my,lerp(ay,by,blend))+.065;
     const next=Math.min((viewW*.475-7)/Math.max(.2,xx),(viewH*.47-7)/Math.max(.2,yy))*zoom;
-    fitScale=motion.matches?next:Math.min(next,lerp(fitScale,next,.20));
+    // Damped camera adjustment across gestures, entry and mode changes. A separate
+    // generous hard guard only engages if a rapid manual rotation risks clipping.
+    const guard=Math.min((viewW*.493-3)/Math.max(.2,mx+.045),(viewH*.493-3)/Math.max(.2,my+.045));
+    if(!fitReady||motion.matches){fitScale=next;fitReady=true}
+    else fitScale=Math.min(guard,lerp(fitScale,next,1-Math.exp(-dt*3.2)));
   }
   function project(p,m){
     const q=rotated(p,m),scale=fitScale*(1+.17*q[2]);
     return [viewW/2+q[0]*scale,viewH/2+q[1]*scale,q[2]];
   }
   function posAt(i, morphValue){
-    const j=i*STRIDE,s=particles[j+7],phase=.68*(.92*clamp((particles[j]+1.1)/2.2,0,1)+.08*s),f=smooth((morphValue-phase)/.32),wiggle=Math.sin(Math.PI*f)*.08;
-    const q=[lerp(particles[j],particles[j+3],f)+wiggle*Math.sin(s*57),lerp(particles[j+1],particles[j+4],f)+wiggle*Math.cos(s*49),lerp(particles[j+2],particles[j+5],f)+wiggle*Math.sin(s*29)];
-    return intro>=1?q:introPos([particles[j],particles[j+1],particles[j+2]],q,s,introFlight(particles[j],s));
+    const j=i*STRIDE,s=particles[j+7],src=[particles[j],particles[j+1],particles[j+2]],dst=[particles[j+3],particles[j+4],particles[j+5]],f=settle(src[0],s,morphValue);
+    const q=multiscale(src,dst,particles[j+9],s,f),b=motion.matches?0:.013*rhythm(...src)*(1-f)*smooth(intro);
+    for(let k=0;k<3;k++)q[k]+=src[k]*b;
+    return intro>=1?q:introPos(src,q,s,introFlight(src[0],s));
   }
   function resize(){
     const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
     dpr=Math.min(devicePixelRatio||1,2);viewW=r.width;viewH=r.height;W=Math.round(viewW*dpr);H=Math.round(viewH*dpr);
-    canvas.width=lines.width=W;canvas.height=lines.height=H;dirty=true;request();
+    canvas.width=lines.width=W;canvas.height=lines.height=H;fitReady=false;dirty=true;request();
   }
   function gpu(gl){
     const vertex=`
       attribute vec3 a_source,a_target;
       attribute vec4 a_meta,a_w1234,a_w5678,a_d1234,a_d5678;
-      uniform vec3 u_x,u_y,u_z;
+      uniform vec3 u_x,u_y,u_z,u_hover;
       uniform vec2 u_size;
-      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId,u_intro;
+      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId,u_intro,u_hoverLevel,u_live;
       varying mediump vec4 v_color;
       void main(){
         float a_group=a_meta.x,a_seed=a_meta.y,a_shade=a_meta.z,a_route=a_meta.w;
-        float phase=.68*(.92*clamp((a_source.x+1.1)/2.2,0.,1.)+.08*a_seed);
-        float f=smoothstep(0.,.32,u_morph-phase);
+        float phase=.57*(.92*clamp((a_source.x+1.1)/2.2,0.,1.)+.08*a_seed);
+        float f=smoothstep(0.,.43,u_morph-phase);
         if(u_morph<.001)f=0.; if(u_morph>.999)f=1.;
-        float w=sin(f*3.14159)*.08;
-        vec3 q=mix(a_source,a_target,f)+w*vec3(sin(a_seed*57.),cos(a_seed*49.),sin(a_seed*29.));
+        float w=sin(f*3.14159265)*.035;
+        float coarseX=clamp(mix(a_source.x,a_target.x,.39)+.31*(2.*fract(a_seed*19.73)-1.),-1.13,1.13);
+        float angle=(a_route-1.)*6.2831853/8.-.38+.22*sin(coarseX*2.2);
+        float rad=.53+.095*cos(coarseX*1.8)+.032*sin(a_seed*91.);
+        vec3 coarse=vec3(coarseX,rad*cos(angle)+.042*cos(a_seed*73.),.83*rad*sin(angle)+.038*sin(a_seed*67.));
+        float fine=smoothstep(.62,1.,f);
+        vec3 q=mix(mix(a_source,coarse,smoothstep(0.,.32,f)),a_target,fine)+w*vec3(sin(a_seed*57.),cos(a_seed*49.),sin(a_seed*29.));
+        float beat=u_live*(1.-f)*smoothstep(0.,1.,u_intro)*(.60*sin(u_time*.79-a_source.x*3.2)+.27*sin(u_time*1.48+a_source.y*6.1)+.13*sin(u_time*2.65-a_source.z*10.3));
+        q+=a_source*.013*beat;
+        float flow=smoothstep(.06,.32,f)*(1.-smoothstep(.62,.96,f));
+        vec3 hd=a_source-u_hover;
+        float localLight=u_hoverLevel*exp(-dot(hd,hd)/.029)*(1.-f)*smoothstep(.85,1.,u_intro);
         float flight=1.,spark=0.;
         if(u_intro<1.){
           float delay=.43*(.68*clamp((a_source.x+1.1)/2.2,0.,1.)+.32*fract(a_seed*31.7));
@@ -300,18 +336,19 @@
         float pulse=.5+.5*sin(u_time*1.65-a_source.x*6.+a_source.y*4.+a_seed*1.1);
         float flash=pow(pulse,6.);
         float neutral=u_focus0;
-        float allGlow=neutral*pow(.5+.5*sin(u_time*.9+mix(g,route,f)*1.42-a_source.x*3.7+a_source.y*2.2),9.)*.92;
-        vec3 rgb=mix(base,accent,clamp(active*.98+allGlow,0.,1.));
+        float allGlow=neutral*pow(.5+.5*sin(u_time*.9+mix(g,route,f)*1.42-a_source.x*3.7+a_source.y*2.2),9.)*.76;
+        vec3 rgb=mix(base,accent,clamp(active*.98+allGlow+flow*.63*neutral,0.,1.));
         rgb=mix(rgb,mix(vec3(.10,.20,.33),vec3(.96,.98,1.),u_theme),pow(a_seed,21.)*(.42+.30*f));
         rgb=mix(rgb,mix(accent*.72,mix(accent,vec3(.95,.99,1.),.60),u_theme),clamp(head*.86,0.,1.));
+        rgb=mix(rgb,mix(vec3(.07,.36,.65),vec3(.56,.88,1.),u_theme),clamp(localLight*.92,0.,1.));
         float shade=clamp(.18+.58*a_shade+.36*depth,0.,1.);
-        float alpha=(.030+.16*shade+.16*depth+.23*pow(a_seed,9.))*(.48+.52*neutral)+active*(.28+.30*pulse)+allGlow*.53+head*.55;
+        float alpha=(.030+.16*shade+.16*depth+.23*pow(a_seed,9.))*(.48+.52*neutral)+active*(.28+.30*pulse)+allGlow*.53+head*.55+flow*.16+localLight*.42+.045*beat;
         alpha*=mix(.95,1.,u_theme)*mix(1.,.94,f);
         float reveal=smoothstep(.02,.74,flight);
         rgb=mix(rgb,mix(vec3(.16,.40,.60),vec3(.57,.85,1.),u_theme),spark*.75);
         alpha=alpha*mix(.035,1.,reveal)+spark*.47;
         v_color=vec4(rgb,clamp(alpha,0.,.95));
-        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark)*(1.+.18*p.z);
+        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark+.85*localLight+.20*flow)*(1.+.18*p.z);
       }`;
     const fragment=`
       precision mediump float; varying mediump vec4 v_color;
@@ -328,12 +365,12 @@
     for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88]]){
       const at=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,STRIDE*4,offset)
     }
-    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro'])u[name]=gl.getUniformLocation(pr,'u_'+name);
+    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro','hover','hoverLevel','live'])u[name]=gl.getUniformLocation(pr,'u_'+name);
     gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     return (m)=>{
       gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);
       gl.uniform3fv(u.x,m.slice(0,3));gl.uniform3fv(u.y,m.slice(3,6));gl.uniform3fv(u.z,m.slice(6,9));
-      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);gl.uniform1f(u.intro,intro);
+      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);gl.uniform1f(u.intro,intro);gl.uniform3fv(u.hover,hoverPoint);gl.uniform1f(u.hoverLevel,hoverLevel);gl.uniform1f(u.live,motion.matches?0:1);
       for(let j=0;j<=THEMES;j++)gl.uniform1f(u['focus'+j],focusWeights[j]);
       gl.drawArrays(gl.POINTS,0,count);
     };
@@ -341,22 +378,26 @@
   function cpu(ctx){
     return m=>{
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,viewW,viewH);
-      const buckets=Array.from({length:THEMES+1},()=>Array.from({length:6},()=>[]));
-      for(let i=0;i<count;i+=2){
-        const j=i*STRIDE,s=particles[j+7],q=project(posAt(i,morph),m),route=particles[j+9],phase=.68*(.92*clamp((particles[j]+1.1)/2.2,0,1)+.08*s),f=smooth((morph-phase)/.32);
-        let g=f>.5?route:particles[j+6],active=0,best=0,head=0;
+      const buckets=Array.from({length:THEMES+2},()=>Array.from({length:6},()=>[]));
+      for(let i=0;i<count;i+=3){
+        const j=i*STRIDE,s=particles[j+7],q=project(posAt(i,morph),m),route=particles[j+9],f=settle(particles[j],s,morph);
+        let g=f>.24?route:particles[j+6],active=0,best=0,head=0;
         for(let k=1;k<=THEMES;k++){const local=lerp(particles[j+9+k],route===k?1:0,f),d=k===waveId?lerp(particles[j+17+k],clamp((particles[j+3]+1.12)/2.24,0,1),f):0;const weight=local*focusWeights[k]*(k===waveId?waveGate(d):1);if(k===waveId)head=local*waveCrest(d);active+=weight;if(weight>best){best=weight;g=k}}
         const z=clamp(.5+q[2]*.48,0,1),pulse=.5+.5*Math.sin(t*1.65-particles[j]*6+particles[j+1]*4+s*1.1);
-        const glow=focusWeights[0]*Math.pow(.5+.5*Math.sin(t*.9+g*1.42-particles[j]*3.7+particles[j+1]*2.2),9)*.92;
-        let alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55)*lerp(.95,1,themeMix),0,.95);
+        const glow=focusWeights[0]*Math.pow(.5+.5*Math.sin(t*.9+g*1.42-particles[j]*3.7+particles[j+1]*2.2),9)*.76;
+        const flow=smooth((f-.06)/.26)*(1-smooth((f-.62)/.34));
+        const beat=motion.matches?0:rhythm(particles[j],particles[j+1],particles[j+2])*(1-f)*smooth(intro);
+        const localLight=hoverLevel*Math.exp(-((particles[j]-hoverPoint[0])**2+(particles[j+1]-hoverPoint[1])**2+(particles[j+2]-hoverPoint[2])**2)/.029)*(1-f)*smooth((intro-.85)/.15);
+        if(localLight>.23)g=THEMES+1;
+        let alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55+flow*.16+localLight*.42+.045*beat)*lerp(.95,1,themeMix),0,.95);
         const flight=intro<1?introFlight(particles[j],s):1,spark=intro<1?introSpark(s)*(1-flight):0;
         alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;
         if(intro<1&&alpha<.035)continue;
-        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark)*Math.max(.85,viewW/620)*(1+.18*q[2]);
+        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark+.85*localLight+.20*flow)*Math.max(.85,viewW/620)*(1+.18*q[2]);
         buckets[g][k].push(q[0],q[1],r);
       }
-      for(let g=0;g<=THEMES;g++){
-        const c=mixColor(g,clamp((focusWeights[g]||0)*.98+.33*focusWeights[0],0,1));ctx.fillStyle='rgb('+c.map(v=>Math.round(v*255)).join(',')+')';
+      for(let g=0;g<=THEMES+1;g++){
+        const c=g===THEMES+1?[lerp(.07,.56,themeMix),lerp(.36,.88,themeMix),lerp(.65,1,themeMix)]:mixColor(g,clamp((focusWeights[g]||0)*.98+.38*focusWeights[0],0,1));ctx.fillStyle='rgb('+c.map(v=>Math.round(v*255)).join(',')+')';
         for(let k=0;k<6;k++){ctx.globalAlpha=(k+.5)/6;const b=buckets[g][k];for(let j=0;j<b.length;j+=3)ctx.fillRect(b[j]-b[j+2]/2,b[j+1]-b[j+2]/2,b[j+2],b[j+2])}
       }
       ctx.globalAlpha=1;
@@ -373,10 +414,10 @@
   }
   function connect(m){
     lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);
-    const f=smooth(morph),reveal=smooth((morph-.32)/.68);
+    const f=smooth(morph),reveal=smooth((morph-.44)/.56);
     if(reveal<.001)return; // cortical activations never imply measured anatomical fibers
-    const stages=nodes.map(n=>smooth((morph-.68*(.92*clamp((n.source[0]+1.1)/2.2,0,1)+.04))/.32));
-    const p=nodes.map(n=>n.source.map((v,k)=>lerp(v,n.p[k],stages[n.index])));
+    const progress=nodes.map(n=>settle(n.source[0],.5,morph)),stages=progress.map(fine);
+    const p=nodes.map(n=>multiscale(n.source,n.p,n.g||1,n.seed,progress[n.index]));
     // Subtle 3D cross-section rings visually indicate each stage's volume.
     if(reveal>.12){
       for(let l=0;l<4;l++){
@@ -388,7 +429,7 @@
     }
     const ordered=edges.map(e=>({e,z:(rotated(p[e.a.index],m)[2]+rotated(p[e.b.index],m)[2])/2})).sort((a,b)=>a.z-b.z);
     for(const {e,z} of ordered){
-      const active=focusWeights[e.g]*(e.g===waveId?waveGate((e.stage+.5)/3.6):1),all=focusWeights[0],pulse=all*(.18+.35*Math.pow(.5+.5*Math.sin(t*.95+e.g*1.25),3))+active*.82;
+      const active=focusWeights[e.g]*(e.g===waveId?waveGate((e.stage+.5)/3.6):1),all=focusWeights[0],pulse=(.55*all+.95*active);
       const c=mixColor(e.g,clamp(.10+.80*active+.65*all,0,1));
       const ready=smooth(Math.min(stages[e.a.index],stages[e.b.index]));if(ready<.015)continue;
       const depth=clamp(.70+.30*z,.38,1.18),alpha=(.13+.30*all+.50*active)*reveal*depth*ready;
@@ -399,19 +440,26 @@
       }
       if(active>.15){trail(.033*f,.65,alpha*.30);trail(-.030*f,.65,alpha*.24)}
       trail(0,.68+depth*.55+active*.66,alpha);
-      // One directional packet with a short luminance tail; stage phase preserves causal order.
-      const u=((t*.49-e.stage*.33+e.g*.105)%1+1)%1;
-      for(let k=4;k>=0;k--){const v=u-k*.016;if(v<0)continue;const q=project(curvePoint(a,b,e.g,v,fan),m),r=(k===0?1.9:1.1)*depth;
-        lc.fillStyle=rgba(c,pulse*reveal*ready*(1-k*.16));lc.beginPath();lc.arc(q[0],q[1],r,0,TAU);lc.fill()}
+      // Each lane uses a shared clock: arrival at one node precedes the next launch.
+      const u=(relayClock(e.g)-(.25+e.stage*1.05))/.82;
+      if(!motion.matches&&u>=0&&u<=1.14&&pulse>.04){
+        for(let k=8;k>=0;k--){const v=u-k*.016;if(v<0||v>1)continue;const q=project(curvePoint(a,b,e.g,v,fan),m),r=(k===0?2.4:1.5)*depth;
+          const strength=pulse*reveal*ready*(1-k*.105)*(1-smooth((u-1)/.14));
+          if(k===0){const h=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],8*depth);h.addColorStop(0,rgba(c,.75*strength));h.addColorStop(1,rgba(c,0));lc.fillStyle=h;lc.fillRect(q[0]-8*depth,q[1]-8*depth,16*depth,16*depth)}
+          lc.fillStyle=rgba(c.map(v=>lerp(v,1,.35*themeMix)),strength);lc.beginPath();lc.arc(q[0],q[1],r,0,TAU);lc.fill()
+        }
+      }
     }
     const projected=nodes.map(n=>({n,q:project(p[n.index],m)})).sort((a,b)=>a.q[2]-b.q[2]);
     for(const {n,q} of projected){
       const ready=stages[n.index];if(ready<.03)continue;
       const active=n.g?focusWeights[n.g]*(n.g===waveId?waveGate(n.l/3.3):1):Math.max(...focusWeights.slice(1))*.65*(waveId?waveGate(.95):1);
-      const c=mixColor(n.g,.20+.75*active+.25*focusWeights[0]),depth=clamp(1+.30*q[2],.65,1.35),r=(11+7*active)*depth;
-      const halo=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],r);halo.addColorStop(0,rgba(c,(.42+.34*active)*reveal*ready));halo.addColorStop(.32,rgba(c,(.11+.18*active)*reveal*ready));halo.addColorStop(1,rgba(c,0));lc.fillStyle=halo;lc.fillRect(q[0]-r,q[1]-r,2*r,2*r);
-      lc.strokeStyle=rgba(c,(.26+.42*active)*reveal*ready);lc.lineWidth=.65;lc.beginPath();lc.arc(q[0],q[1],(5.2+active)*depth,0,TAU);lc.stroke();
-      lc.fillStyle=rgba(c,(.70+.27*active)*reveal*ready);lc.beginPath();lc.arc(q[0],q[1],(1.5+active)*depth,0,TAU);lc.fill();
+      const arrival=n.g?relayArrival(n.g,n.l):Math.max(...Array.from({length:THEMES},(_,g)=>relayArrival(g+1,n.l)));
+      const flash=arrival*(.72*focusWeights[0]+active);
+      const c=mixColor(n.g,.20+.75*active+.25*focusWeights[0]),depth=clamp(1+.30*q[2],.65,1.35),r=(11+7*active+10*flash)*depth;
+      const halo=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],r);halo.addColorStop(0,rgba(c,(.42+.34*active+.43*flash)*reveal*ready));halo.addColorStop(.32,rgba(c,(.11+.18*active+.20*flash)*reveal*ready));halo.addColorStop(1,rgba(c,0));lc.fillStyle=halo;lc.fillRect(q[0]-r,q[1]-r,2*r,2*r);
+      lc.strokeStyle=rgba(c,(.26+.42*active)*reveal*ready);lc.lineWidth=.65;lc.beginPath();lc.arc(q[0],q[1],(5.2+active+4.2*flash)*depth,0,TAU);lc.stroke();
+      lc.fillStyle=rgba(c,(.70+.27*active)*reveal*ready);lc.beginPath();lc.arc(q[0],q[1],(1.5+active+1.25*flash)*depth,0,TAU);lc.fill();
     }
   }
   function request(){if(!frame&&visible&&!paused)frame=requestAnimationFrame(update)}
@@ -420,6 +468,8 @@
     const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
     if(!motion.matches)t+=dt;
     intro=motion.matches?1:Math.min(1,intro+dt/1.45);
+    hoverLevel=motion.matches?hoverTarget:lerp(hoverLevel,hoverTarget,1-Math.exp(-dt*9));
+    for(let k=0;k<3;k++)hoverPoint[k]=motion.matches?hoverGoal[k]:lerp(hoverPoint[k],hoverGoal[k],1-Math.exp(-dt*17));
     wave=motion.matches?1.25:Math.min(1.25,wave+dt*.88);
     if(!pointer&&!motion.matches){
       if(orient){yaw=lerp(yaw,orient[0],1-Math.exp(-dt*4));pitch=lerp(pitch,orient[1],1-Math.exp(-dt*4));if(Math.abs(yaw-orient[0])+Math.abs(pitch-orient[1])<.008)orient=null}
@@ -427,10 +477,18 @@
       rotVelocity=rotVelocity.map(v=>v*Math.exp(-dt*5));
       if(!orient&&Math.abs(rotVelocity[0])+Math.abs(rotVelocity[1])<.02&&hover===0)yaw+=dt*(morph<.25?.060:.035);
     }
-    morph=motion.matches?target:lerp(morph,target,1-Math.exp(-dt*5.5));
-    if(Math.abs(morph-target)<.001)morph=target;
+    if(morphTravel){
+      morphTravel.elapsed+=dt;
+      const u=motion.matches?1:clamp(morphTravel.elapsed/morphTravel.duration,0,1);
+      morph=lerp(morphTravel.from,target,smooth(u));
+      if(u>=1){morph=target;morphTravel=null}
+      buttonLabel();
+    }else{
+      morph=motion.matches?target:lerp(morph,target,1-Math.exp(-dt*5.5));
+      if(Math.abs(morph-target)<.001)morph=target;
+    }
     for(let j=0;j<=THEMES;j++)focusWeights[j]=motion.matches?(j===focus?1:0):lerp(focusWeights[j],j===focus?1:0,1-Math.exp(-dt*5));
-    themeMix=motion.matches?(root.dataset.theme==='dark'?1:0):lerp(themeMix,root.dataset.theme==='dark'?1:0,1-Math.exp(-dt*9));colors=palette();const m=axes();fit(m);connect(m);draw(m);dirty=false;
+    themeMix=motion.matches?(root.dataset.theme==='dark'?1:0):lerp(themeMix,root.dataset.theme==='dark'?1:0,1-Math.exp(-dt*9));colors=palette();const m=axes();fit(m,dt);connect(m);draw(m);dirty=false;
     if(!motion.matches||morph!==target)request();
   }
   const dialProgress=document.querySelector('#dial-progress'),dialThumb=document.querySelector('#dial-thumb'),dialTicks=document.querySelector('#dial-ticks');
@@ -440,18 +498,19 @@
   const dialColors=[[[0,133,153],[22,112,187],[66,87,191],[91,67,182]],[[41,226,204],[65,180,248],[112,143,255],[154,128,255]]];
   function dialColor(stops,value){const at=value*(stops.length-1),i=Math.min(stops.length-2,Math.floor(at));return 'rgb('+stops[i].map((v,k)=>Math.round(lerp(v,stops[i+1][k],at-i))).join(',')+')'}
   function buttonLabel(){
-    const value=Math.round(target*100),p=dpoint(target);
+    const display=morphTravel?morph:target,value=Math.round(display*100),p=dpoint(display);
     dial.setAttribute('aria-valuenow',String(value));dial.setAttribute('aria-label',cn()?'连续变形旋钮':'Continuous morph dial');
     dial.setAttribute('aria-valuetext',cn()?value+'% 网络形态':value+'% network form');dial.title=cn()?'沿圆弧拖动，或用方向键微调':'Drag around the arc, or use arrow keys';
     document.querySelector('#morph-percent').innerHTML=value+'<span>%</span>';
-    dial.style.setProperty('--dial-light',dialColor(dialColors[0],target));dial.style.setProperty('--dial-dark',dialColor(dialColors[1],target));
-    dialProgress.setAttribute('stroke-dasharray',value+' 100');dialProgress.style.opacity=target===0?'0':'1';dialThumb.setAttribute('cx',p[0]);dialThumb.setAttribute('cy',p[1]);
-    document.querySelector('#morph-cortex').setAttribute('aria-pressed',String(value===0));
-    document.querySelector('#morph-network').setAttribute('aria-pressed',String(value===100));
+    dial.style.setProperty('--dial-light',dialColor(dialColors[0],display));dial.style.setProperty('--dial-dark',dialColor(dialColors[1],display));
+    dialProgress.setAttribute('stroke-dasharray',value+' 100');dialProgress.style.opacity=value===0?'0':'1';dialThumb.setAttribute('cx',p[0]);dialThumb.setAttribute('cy',p[1]);
+    document.querySelector('#morph-cortex').setAttribute('aria-pressed',String(target===0));
+    document.querySelector('#morph-network').setAttribute('aria-pressed',String(target===1));
   }
   function setMorph(value,steer=false){
     finishIntro();
-    target=clamp(value,0,1);tip.hidden=true;hover=0;rotVelocity=[0,0];
+    target=clamp(value,0,1);tip.hidden=true;hover=0;hoverTarget=0;rotVelocity=[0,0];
+    morphTravel=steer&&!motion.matches&&Math.abs(target-morph)>.001?{from:morph,elapsed:0,duration:1.85*(.55+.45*Math.abs(target-morph))}:null;
     if(steer){const aim=target===1?-.57:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?.26:.13;orient=null}else orient=[near,target===1?.26:.13]}
     else orient=null;
     buttonLabel();request()
@@ -480,7 +539,7 @@
   function reset(){yaw=-.33;pitch=.13;zoom=.96;rotVelocity=[0,0];orient=null;setMorph(0);select(0);request()}
   document.querySelector('#reset').addEventListener('click',reset);
   function pick(x,y){
-    if(morph>.12){pickedVertex=-1;return 0}
+    if(morph>.12||intro<.8){pickedVertex=-1;return 0}
     const m=axes();let best=-Infinity,id=0,vertex=-1;
     for(let i=0;i<V;i+=2){
       const p=project([pos[i*3],pos[i*3+1],pos[i*3+2]],m),d=Math.hypot(x-p[0],y-p[1]);
@@ -491,7 +550,7 @@
   let pickedVertex=-1;
   canvas.addEventListener('pointerdown',e=>{
     finishIntro();
-    orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
+    hoverTarget=0;orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
   });
   canvas.addEventListener('pointermove',e=>{
     const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -504,6 +563,8 @@
     }
     if(e.pointerType==='touch')return;
     hover=pick(x,y);
+    hoverTarget=pickedVertex>=0?1:0;
+    if(pickedVertex>=0){hoverGoal=[pos[pickedVertex*3],pos[pickedVertex*3+1],pos[pickedVertex*3+2]];if(hoverLevel<.04)hoverPoint=hoverGoal.slice()}
     const title=names[localId(hover)-1];
     tip.hidden=!title;
     if(title){tip.textContent=title[cn()?1:0];tip.style.left=clamp(x+12,5,viewW-170)+'px';tip.style.top=clamp(y-22,5,viewH-30)+'px'}
@@ -518,7 +579,7 @@
     pointer=null;request();
   });
   canvas.addEventListener('pointercancel',()=>{pointer=null;rotVelocity=[0,0];request()});
-  canvas.addEventListener('pointerleave',()=>{hover=0;tip.hidden=true});
+  canvas.addEventListener('pointerleave',()=>{hover=0;hoverTarget=0;tip.hidden=true;request()});
   canvas.addEventListener('wheel',e=>{finishIntro();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
   canvas.addEventListener('keydown',e=>{
     finishIntro();
@@ -534,7 +595,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
