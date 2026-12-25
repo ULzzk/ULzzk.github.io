@@ -169,8 +169,6 @@
   const lensEdges=[[0,4],[0,5],[1,4],[1,5],[2,5],[2,6],[3,5],[3,6],[4,7],[5,7],[5,8],[6,8]];
   const lensIndex=(x,route)=>{const layer=x<-.65?0:x<.65?1:2,n=[4,3,2][layer];return [0,4,7][layer]+(route-1)%n};
   const lensWeight=(x,y,z)=>lensLevel*(1-smooth((Math.hypot(x-lensAnchor[0],y-lensAnchor[1],z-lensAnchor[2])-.27)/.19));
-  let echoes=[],echoPrev=null,echoStamp=-Infinity,echoClock=0;
-  const clearEcho=()=>{echoes=[];echoPrev=null;echoStamp=-Infinity};
   function cancelHold(){if(holdTimer){clearTimeout(holdTimer);holdTimer=0}}
   function closeLens(){cancelHold();lensTarget=0;keyLens=false}
   function openLens(vertex){
@@ -271,7 +269,7 @@
   function resize(){
     const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
     dpr=Math.min(devicePixelRatio||1,2);viewW=r.width;viewH=r.height;W=Math.round(viewW*dpr);H=Math.round(viewH*dpr);
-    canvas.width=lines.width=W;canvas.height=lines.height=H;fitReady=false;clearEcho();dirty=true;request();
+    canvas.width=lines.width=W;canvas.height=lines.height=H;fitReady=false;dirty=true;request();
   }
   function gpu(gl){
     const vertex=`
@@ -455,18 +453,6 @@
     const h=u*u*(3-2*u),angle=(g-1)*TAU/THEMES-.38,arch=Math.sin(u*Math.PI)*fan;
     return [lerp(a[0],b[0],u),lerp(a[1],b[1],h)+Math.cos(angle)*arch,lerp(a[2],b[2],h)+Math.sin(angle)*arch*.8];
   }
-  function drawEcho(){
-    if(!echoes.length||motion.matches)return;
-    const c=[lerp(.13,.43,themeMix),lerp(.40,.79,themeMix),lerp(.62,1,themeMix)];
-    for(const e of echoes){
-      const a=clamp(1-(echoClock-e.time)/.36,0,1);if(a===0)continue;
-      lc.fillStyle=rgba(c,.27*a*a*e.strength);
-      for(let i=0;i<count;i+=backend==='WebGL'?59:97){
-        const j=i*STRIDE,q=projectView(rotated(posAt(i,e.morph),e.axes),e.scale);
-        const r=.9+.9*particles[j+7];lc.fillRect(q[0]-r/2,q[1]-r/2,r,r);
-      }
-    }
-  }
   function drawLens(m){
     if(lensLevel<.005)return;
     const center=rotated(lensAnchor,m),p=lensNodes.map(n=>projectView(n.map((v,k)=>v+center[k])));
@@ -481,7 +467,7 @@
     for(const v of p){lc.strokeStyle=rgba(c,.73*a);lc.lineWidth=.9;lc.beginPath();lc.arc(v[0],v[1],4.2,0,TAU);lc.stroke();lc.fillStyle=rgba(c,.82*a);lc.beginPath();lc.arc(v[0],v[1],1.5,0,TAU);lc.fill()}
   }
   function connect(m){
-    lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);drawEcho();drawLens(m);
+    lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);drawLens(m);
     const f=smooth(morph),reveal=smooth((morph-.44)/.56);
     if(reveal<.001)return; // cortical activations never imply measured anatomical fibers
     const progress=nodes.map(n=>settle(n.source[0],.5,morph)),stages=progress.map(fine);
@@ -533,7 +519,7 @@
   function request(){if(!frame&&visible&&!paused)frame=requestAnimationFrame(update)}
   function update(now){
     frame=0;if(!visible||paused){last=0;return}
-    const wall=last?Math.min(.3,(now-last)/1000):.016,dt=Math.min(.05,wall);last=now;echoClock=now/1000;
+    const wall=last?Math.min(.3,(now-last)/1000):.016,dt=Math.min(.05,wall);last=now;
     if(!motion.matches)t+=dt;
     lensLevel=motion.matches?lensTarget:lerp(lensLevel,lensTarget,1-Math.exp(-wall*(lensTarget?7.5:9)));
     if(Math.abs(lensLevel-lensTarget)<.003)lensLevel=lensTarget;
@@ -574,16 +560,6 @@
     }
     for(let j=0;j<=THEMES;j++)focusWeights[j]=motion.matches?(j===focus?1:0):lerp(focusWeights[j],j===focus?1:0,1-Math.exp(-dt*5));
     themeMix=motion.matches?(root.dataset.theme==='dark'?1:0):lerp(themeMix,root.dataset.theme==='dark'?1:0,1-Math.exp(-dt*9));colors=palette();const m=axes();fit(m,dt);
-    if(motion.matches||lensTarget||morphTravel||orient)clearEcho();
-    else{
-      echoes=echoes.filter(e=>echoClock-e.time<.36);
-      const speed=echoPrev?Math.hypot(yaw-echoPrev.yaw,pitch-echoPrev.pitch)/Math.max(.008,wall):0;
-      const manual=pointer?dragged&&!pointer.lens:Math.hypot(...rotVelocity)>.20;
-      if(manual&&speed>.75&&echoPrev&&echoClock-echoStamp>.046){
-        echoes.push({...echoPrev,time:echoClock,strength:clamp((speed-.65)/1.4,.24,1)});if(echoes.length>(backend==='WebGL'?5:3))echoes.shift();echoStamp=echoClock;
-      }
-      echoPrev={axes:m,scale:fitScale,yaw,pitch,morph};
-    }
     connect(m);draw(m);dirty=false;
     if(!motion.matches||morph!==target)request();
   }
@@ -604,7 +580,7 @@
     document.querySelector('#morph-network').setAttribute('aria-pressed',String(target===1));
   }
   function setMorph(value,steer=false){
-    finishIntro();closeLens();clearEcho();
+    finishIntro();closeLens();
     target=clamp(value,0,1);tip.hidden=true;hover=0;hoverTarget=0;rotVelocity=[0,0];
     morphTravel=steer&&!motion.matches&&Math.abs(target-morph)>.001?{from:morph,elapsed:0,duration:1.85*(.55+.45*Math.abs(target-morph))}:null;
     if(steer){clearSway();const aim=target===1?NETWORK_YAW:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?NETWORK_PITCH:.13;orient=null}else orient=[near,target===1?NETWORK_PITCH:.13]}
@@ -688,11 +664,11 @@
   canvas.addEventListener('lostpointercapture',cancelPointer);
   canvas.addEventListener('contextmenu',e=>{if(pointer?.lens||lensLevel>.05)e.preventDefault()});
   canvas.addEventListener('pointerleave',()=>{hover=0;hoverTarget=0;tip.hidden=true;request()});
-  canvas.addEventListener('wheel',e=>{finishIntro();closeLens();clearEcho();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
+  canvas.addEventListener('wheel',e=>{finishIntro();closeLens();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
   canvas.addEventListener('keydown',e=>{
     finishIntro();
     if(e.code==='Space'&&target<=.12){e.preventDefault();if(!e.repeat){pick(viewW/2,viewH/2);keyLens=openLens(pickedVertex)}return}
-    closeLens();clearEcho();
+    closeLens();
     const keys={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,-.13],ArrowDown:[0,.13]};
     if(keys[e.key]){clearSway(networkRest());orient=null;e.preventDefault();yaw+=keys[e.key][0];pitch=clamp(pitch+keys[e.key][1],-1.45,1.45)}
     else if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.12,.62,1.0);
@@ -707,7 +683,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get lensLevel(){return lensLevel},get echoCount(){return echoes.length},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get lensLevel(){return lensLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
