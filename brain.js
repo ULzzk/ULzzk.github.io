@@ -162,6 +162,23 @@
   let focusWeights=[1,...Array(THEMES).fill(0)],rotVelocity=[0,0],pointer=null,dragged=false,visible=true,paused=false;
   let waveId=0,wave=1.25;
   let hoverPoint=[0,0,0],hoverGoal=[0,0,0],hoverLevel=0,hoverTarget=0,morphTravel=null;
+  // A transient local optical analogy: nearby cortical points form a miniature
+  // abstract network, not a map of microscopic anatomy or measured connectivity.
+  let lensAnchor=[0,0,0],lensGoal=[0,0,0],lensLevel=0,lensTarget=0,holdTimer=0,keyLens=false;
+  const lensNodes=[4,3,2].flatMap((n,l)=>Array.from({length:n},(_,i)=>[l*.26-.26,(i-(n-1)/2)*.125,.075]));
+  const lensEdges=[[0,4],[0,5],[1,4],[1,5],[2,5],[2,6],[3,5],[3,6],[4,7],[5,7],[5,8],[6,8]];
+  const lensIndex=(x,route)=>{const layer=x<-.65?0:x<.65?1:2,n=[4,3,2][layer];return [0,4,7][layer]+(route-1)%n};
+  const lensWeight=(x,y,z)=>lensLevel*(1-smooth((Math.hypot(x-lensAnchor[0],y-lensAnchor[1],z-lensAnchor[2])-.27)/.19));
+  let echoes=[],echoPrev=null,echoStamp=-Infinity,echoClock=0;
+  const clearEcho=()=>{echoes=[];echoPrev=null;echoStamp=-Infinity};
+  function cancelHold(){if(holdTimer){clearTimeout(holdTimer);holdTimer=0}}
+  function closeLens(){cancelHold();lensTarget=0;keyLens=false}
+  function openLens(vertex){
+    if(vertex<0||target>.12||morph>.12)return false;
+    const j=vertex*3;lensGoal=[pos[j],pos[j+1],pos[j+2]];
+    if(lensLevel<.03)lensAnchor=lensGoal.slice();
+    lensTarget=1;hoverTarget=0;hover=0;tip.hidden=true;rotVelocity=[0,0];request();return true;
+  }
   const settle=(x,seed,m)=>smooth((m-.57*(.92*clamp((x+1.1)/2.2,0,1)+.08*seed))/.43);
   const fine=f=>smooth((f-.62)/.38);
   // A continuous two-stage route through eight loose, curved stream bundles before
@@ -235,9 +252,15 @@
     if(!fitReady||motion.matches){fitScale=next;fitReady=true}
     else fitScale=Math.min(guard,lerp(fitScale,next,1-Math.exp(-dt*3.2)));
   }
-  function project(p,m){
-    const q=rotated(p,m),scale=fitScale*(1+.17*q[2]);
-    return [viewW/2+q[0]*scale,viewH/2+q[1]*scale,q[2]];
+  function projectView(q,scale=fitScale){
+    const k=scale*(1+.17*q[2]);return [viewW/2+q[0]*k,viewH/2+q[1]*k,q[2]];
+  }
+  function project(p,m){return projectView(rotated(p,m))}
+  function localView(q,j,center,a){
+    if(a<.001)return q;
+    const n=lensNodes[lensIndex(particles[j+3],particles[j+9])],s=particles[j+7];
+    const r=.014*Math.sqrt(fract(s*97.17)),theta=TAU*fract(s*37.29);
+    return q.map((v,k)=>lerp(v,center[k]+n[k]+[r*Math.cos(theta),r*Math.sin(theta),.022*(s-.5)][k],a));
   }
   function posAt(i, morphValue){
     const j=i*STRIDE,s=particles[j+7],src=[particles[j],particles[j+1],particles[j+2]],dst=[particles[j+3],particles[j+4],particles[j+5]],f=settle(src[0],s,morphValue);
@@ -248,15 +271,15 @@
   function resize(){
     const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
     dpr=Math.min(devicePixelRatio||1,2);viewW=r.width;viewH=r.height;W=Math.round(viewW*dpr);H=Math.round(viewH*dpr);
-    canvas.width=lines.width=W;canvas.height=lines.height=H;fitReady=false;dirty=true;request();
+    canvas.width=lines.width=W;canvas.height=lines.height=H;fitReady=false;clearEcho();dirty=true;request();
   }
   function gpu(gl){
     const vertex=`
       attribute vec3 a_source,a_target;
       attribute vec4 a_meta,a_w1234,a_w5678,a_d1234,a_d5678;
-      uniform vec3 u_x,u_y,u_z,u_hover;
+      uniform vec3 u_x,u_y,u_z,u_hover,u_lens;
       uniform vec2 u_size;
-      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId,u_intro,u_hoverLevel,u_live;
+      uniform float u_scale,u_morph,u_time,u_pixel,u_focus0,u_focus1,u_focus2,u_focus3,u_focus4,u_focus5,u_focus6,u_focus7,u_focus8,u_theme,u_wave,u_waveId,u_intro,u_hoverLevel,u_live,u_lensLevel;
       varying mediump vec4 v_color;
       void main(){
         float a_group=a_meta.x,a_seed=a_meta.y,a_shade=a_meta.z,a_route=a_meta.w;
@@ -286,6 +309,20 @@
           spark=step(.968,fract(a_seed*73.31))*(1.-flight);
         }
         vec3 p=vec3(dot(u_x,q),dot(u_y,q),dot(u_z,q));
+        float lens=u_lensLevel*(1.-smoothstep(.27,.46,length(a_source-u_lens)));
+        float aperture=0.;
+        if(u_lensLevel>.001){
+          vec3 center=vec3(dot(u_x,u_lens),dot(u_y,u_lens),dot(u_z,u_lens));
+          // Transparently clear the folded surfaces behind the local optical field.
+          aperture=u_lensLevel*(1.-smoothstep(.28,.43,length(p.xy-center.xy)));
+          if(lens>.001){
+          float layer=a_target.x<-.65?0.:a_target.x<.65?1.:2.;
+          float rows=4.-layer,row=mod(a_route-1.,rows);
+          float r=.014*sqrt(fract(a_seed*97.17)),theta=6.2831853*fract(a_seed*37.29);
+          vec3 node=center+vec3(layer*.26-.26,(row-(rows-1.)*.5)*.125,.075)+vec3(r*cos(theta),r*sin(theta),.022*(a_seed-.5));
+          p=mix(p,node,lens);
+          }
+        }
         float depth=clamp(.5+.48*p.z,0.,1.);
         float k=u_scale*(1.+.17*p.z);
         gl_Position=vec4(p.x*k*2./u_size.x,-p.y*k*2./u_size.y,0.,1.);
@@ -351,8 +388,10 @@
         float reveal=smoothstep(.02,.74,flight);
         rgb=mix(rgb,mix(vec3(.16,.40,.60),vec3(.57,.85,1.),u_theme),spark*.75);
         alpha=alpha*mix(.035,1.,reveal)+spark*.47;
+        rgb=mix(rgb,mix(vec3(.03,.38,.58),vec3(.42,.85,1.),u_theme),lens*.83);
+        alpha=mix(alpha,.23+.37*pow(a_seed,4.),lens*.76)*(1.-.93*aperture*(1.-lens));
         v_color=vec4(rgb,clamp(alpha,0.,.95));
-        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark+.85*localLight+.20*flow)*(1.+.18*p.z);
+        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark+.85*localLight+.20*flow+.36*lens)*(1.+.18*p.z);
       }`;
     const fragment=`
       precision mediump float; varying mediump vec4 v_color;
@@ -369,12 +408,12 @@
     for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88]]){
       const at=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,STRIDE*4,offset)
     }
-    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro','hover','hoverLevel','live'])u[name]=gl.getUniformLocation(pr,'u_'+name);
+    const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro','hover','hoverLevel','live','lens','lensLevel'])u[name]=gl.getUniformLocation(pr,'u_'+name);
     gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     return (m)=>{
       gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(pr);
       gl.uniform3fv(u.x,m.slice(0,3));gl.uniform3fv(u.y,m.slice(3,6));gl.uniform3fv(u.z,m.slice(6,9));
-      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);gl.uniform1f(u.intro,intro);gl.uniform3fv(u.hover,hoverPoint);gl.uniform1f(u.hoverLevel,hoverLevel);gl.uniform1f(u.live,motion.matches?0:1);
+      gl.uniform2f(u.size,W,H);gl.uniform1f(u.scale,fitScale*dpr);gl.uniform1f(u.theme,themeMix);gl.uniform1f(u.morph,morph);gl.uniform1f(u.time,t);gl.uniform1f(u.pixel,dpr*Math.max(.85,Math.min(1.2,viewW/620)));gl.uniform1f(u.wave,wave);gl.uniform1f(u.waveId,waveId);gl.uniform1f(u.intro,intro);gl.uniform3fv(u.hover,hoverPoint);gl.uniform1f(u.hoverLevel,hoverLevel);gl.uniform1f(u.live,motion.matches?0:1);gl.uniform3fv(u.lens,lensAnchor);gl.uniform1f(u.lensLevel,lensLevel);
       for(let j=0;j<=THEMES;j++)gl.uniform1f(u['focus'+j],focusWeights[j]);
       gl.drawArrays(gl.POINTS,0,count);
     };
@@ -382,9 +421,9 @@
   function cpu(ctx){
     return m=>{
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,viewW,viewH);
-      const buckets=Array.from({length:THEMES+2},()=>Array.from({length:6},()=>[]));
+      const buckets=Array.from({length:THEMES+2},()=>Array.from({length:6},()=>[])),lensCenter=rotated(lensAnchor,m);
       for(let i=0;i<count;i+=3){
-        const j=i*STRIDE,s=particles[j+7],q=project(posAt(i,morph),m),route=particles[j+9],f=settle(particles[j],s,morph);
+        const j=i*STRIDE,s=particles[j+7],pv=rotated(posAt(i,morph),m),lens=lensLevel>.002?lensWeight(particles[j],particles[j+1],particles[j+2]):0,q=projectView(localView(pv,j,lensCenter,lens)),route=particles[j+9],f=settle(particles[j],s,morph);
         let g=f>.24?route:particles[j+6],active=0,best=0,head=0;
         for(let k=1;k<=THEMES;k++){const local=lerp(particles[j+9+k],route===k?1:0,f),d=k===waveId?lerp(particles[j+17+k],clamp((particles[j+3]+1.12)/2.24,0,1),f):0;const weight=local*focusWeights[k]*(k===waveId?waveGate(d):1);if(k===waveId)head=local*waveCrest(d);active+=weight;if(weight>best){best=weight;g=k}}
         const z=clamp(.5+q[2]*.48,0,1),pulse=.5+.5*Math.sin(t*1.65-particles[j]*6+particles[j+1]*4+s*1.1);
@@ -392,12 +431,12 @@
         const flow=smooth((f-.06)/.26)*(1-smooth((f-.62)/.34));
         const beat=motion.matches?0:rhythm(particles[j],particles[j+1],particles[j+2])*(1-f)*smooth(intro);
         const localLight=hoverLevel*Math.exp(-((particles[j]-hoverPoint[0])**2+(particles[j+1]-hoverPoint[1])**2+(particles[j+2]-hoverPoint[2])**2)/.029)*(1-f)*smooth((intro-.85)/.15);
-        if(localLight>.23)g=THEMES+1;
+        if(localLight>.23||lens>.22)g=THEMES+1;
         let alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55+flow*.16+localLight*.42+.045*beat)*lerp(.95,1,themeMix),0,.95);
         const flight=intro<1?introFlight(particles[j],s):1,spark=intro<1?introSpark(s)*(1-flight):0;
-        alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;
-        if(intro<1&&alpha<.035)continue;
-        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark+.85*localLight+.20*flow)*Math.max(.85,viewW/620)*(1+.18*q[2]);
+        alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;if(lensLevel>.002)alpha=lerp(alpha,.23+.37*Math.pow(s,4),lens*.76)*(1-.93*lensLevel*(1-smooth((Math.hypot(pv[0]-lensCenter[0],pv[1]-lensCenter[1])-.28)/.15))*(1-lens));
+        if((lensLevel>.002&&alpha<.025)||(intro<1&&alpha<.035))continue;
+        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark+.85*localLight+.20*flow+.36*lens)*Math.max(.85,viewW/620)*(1+.18*q[2]);
         buckets[g][k].push(q[0],q[1],r);
       }
       for(let g=0;g<=THEMES+1;g++){
@@ -416,8 +455,33 @@
     const h=u*u*(3-2*u),angle=(g-1)*TAU/THEMES-.38,arch=Math.sin(u*Math.PI)*fan;
     return [lerp(a[0],b[0],u),lerp(a[1],b[1],h)+Math.cos(angle)*arch,lerp(a[2],b[2],h)+Math.sin(angle)*arch*.8];
   }
+  function drawEcho(){
+    if(!echoes.length||motion.matches)return;
+    const c=[lerp(.13,.43,themeMix),lerp(.40,.79,themeMix),lerp(.62,1,themeMix)];
+    for(const e of echoes){
+      const a=clamp(1-(echoClock-e.time)/.36,0,1);if(a===0)continue;
+      lc.fillStyle=rgba(c,.27*a*a*e.strength);
+      for(let i=0;i<count;i+=backend==='WebGL'?59:97){
+        const j=i*STRIDE,q=projectView(rotated(posAt(i,e.morph),e.axes),e.scale);
+        const r=.9+.9*particles[j+7];lc.fillRect(q[0]-r/2,q[1]-r/2,r,r);
+      }
+    }
+  }
+  function drawLens(m){
+    if(lensLevel<.005)return;
+    const center=rotated(lensAnchor,m),p=lensNodes.map(n=>projectView(n.map((v,k)=>v+center[k])));
+    const c=[lerp(.03,.44,themeMix),lerp(.39,.86,themeMix),lerp(.60,1,themeMix)],a=smooth((lensLevel-.14)/.65);
+    // A very light optical field; only the miniature graph stays crisp.
+    const q=projectView(center),r=fitScale*(1+.17*center[2])*.44;
+    const halo=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],r);
+    halo.addColorStop(0,rgba(c,.07*a));halo.addColorStop(.76,rgba(c,.025*a));halo.addColorStop(1,rgba(c,0));
+    lc.fillStyle=halo;lc.fillRect(q[0]-r,q[1]-r,2*r,2*r);
+    lc.strokeStyle=rgba(c,.62*a);lc.lineWidth=1;
+    for(const [i,j] of lensEdges){const u=p[i],v=p[j],dx=(v[0]-u[0])*.46;lc.beginPath();lc.moveTo(u[0],u[1]);lc.bezierCurveTo(u[0]+dx,u[1],v[0]-dx,v[1],v[0],v[1]);lc.stroke()}
+    for(const v of p){lc.strokeStyle=rgba(c,.73*a);lc.lineWidth=.9;lc.beginPath();lc.arc(v[0],v[1],4.2,0,TAU);lc.stroke();lc.fillStyle=rgba(c,.82*a);lc.beginPath();lc.arc(v[0],v[1],1.5,0,TAU);lc.fill()}
+  }
   function connect(m){
-    lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);
+    lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);drawEcho();drawLens(m);
     const f=smooth(morph),reveal=smooth((morph-.44)/.56);
     if(reveal<.001)return; // cortical activations never imply measured anatomical fibers
     const progress=nodes.map(n=>settle(n.source[0],.5,morph)),stages=progress.map(fine);
@@ -469,14 +533,17 @@
   function request(){if(!frame&&visible&&!paused)frame=requestAnimationFrame(update)}
   function update(now){
     frame=0;if(!visible||paused){last=0;return}
-    const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;
+    const wall=last?Math.min(.3,(now-last)/1000):.016,dt=Math.min(.05,wall);last=now;echoClock=now/1000;
     if(!motion.matches)t+=dt;
+    lensLevel=motion.matches?lensTarget:lerp(lensLevel,lensTarget,1-Math.exp(-wall*(lensTarget?7.5:9)));
+    if(Math.abs(lensLevel-lensTarget)<.003)lensLevel=lensTarget;
+    for(let k=0;k<3;k++)lensAnchor[k]=motion.matches?lensGoal[k]:lerp(lensAnchor[k],lensGoal[k],1-Math.exp(-wall*19));
     intro=motion.matches?1:Math.min(1,intro+dt/1.45);
     hoverLevel=motion.matches?hoverTarget:lerp(hoverLevel,hoverTarget,1-Math.exp(-dt*9));
     for(let k=0;k<3;k++)hoverPoint[k]=motion.matches?hoverGoal[k]:lerp(hoverPoint[k],hoverGoal[k],1-Math.exp(-dt*17));
     wave=motion.matches?1.25:Math.min(1.25,wave+dt*.88);
     if(!networkRest())clearSway();
-    if(!pointer&&!motion.matches){
+    if(!pointer&&!keyLens&&!motion.matches){
       if(orient){yaw=lerp(yaw,orient[0],1-Math.exp(-dt*4));pitch=lerp(pitch,orient[1],1-Math.exp(-dt*4));if(Math.abs(yaw-orient[0])+Math.abs(pitch-orient[1])<.008)orient=null}
       else{yaw+=rotVelocity[0]*dt;pitch=clamp(pitch+rotVelocity[1]*dt,-1.45,1.45)}
       rotVelocity=rotVelocity.map(v=>v*Math.exp(-dt*5));
@@ -506,7 +573,18 @@
       if(Math.abs(morph-target)<.001)morph=target;
     }
     for(let j=0;j<=THEMES;j++)focusWeights[j]=motion.matches?(j===focus?1:0):lerp(focusWeights[j],j===focus?1:0,1-Math.exp(-dt*5));
-    themeMix=motion.matches?(root.dataset.theme==='dark'?1:0):lerp(themeMix,root.dataset.theme==='dark'?1:0,1-Math.exp(-dt*9));colors=palette();const m=axes();fit(m,dt);connect(m);draw(m);dirty=false;
+    themeMix=motion.matches?(root.dataset.theme==='dark'?1:0):lerp(themeMix,root.dataset.theme==='dark'?1:0,1-Math.exp(-dt*9));colors=palette();const m=axes();fit(m,dt);
+    if(motion.matches||lensTarget||morphTravel||orient)clearEcho();
+    else{
+      echoes=echoes.filter(e=>echoClock-e.time<.36);
+      const speed=echoPrev?Math.hypot(yaw-echoPrev.yaw,pitch-echoPrev.pitch)/Math.max(.008,wall):0;
+      const manual=pointer?dragged&&!pointer.lens:Math.hypot(...rotVelocity)>.20;
+      if(manual&&speed>.75&&echoPrev&&echoClock-echoStamp>.046){
+        echoes.push({...echoPrev,time:echoClock,strength:clamp((speed-.65)/1.4,.24,1)});if(echoes.length>(backend==='WebGL'?5:3))echoes.shift();echoStamp=echoClock;
+      }
+      echoPrev={axes:m,scale:fitScale,yaw,pitch,morph};
+    }
+    connect(m);draw(m);dirty=false;
     if(!motion.matches||morph!==target)request();
   }
   const dialProgress=document.querySelector('#dial-progress'),dialThumb=document.querySelector('#dial-thumb'),dialTicks=document.querySelector('#dial-ticks');
@@ -526,7 +604,7 @@
     document.querySelector('#morph-network').setAttribute('aria-pressed',String(target===1));
   }
   function setMorph(value,steer=false){
-    finishIntro();
+    finishIntro();closeLens();clearEcho();
     target=clamp(value,0,1);tip.hidden=true;hover=0;hoverTarget=0;rotVelocity=[0,0];
     morphTravel=steer&&!motion.matches&&Math.abs(target-morph)>.001?{from:morph,elapsed:0,duration:1.85*(.55+.45*Math.abs(target-morph))}:null;
     if(steer){clearSway();const aim=target===1?NETWORK_YAW:-.33,near=aim+Math.round((yaw-aim)/TAU)*TAU;if(motion.matches){yaw=near;pitch=target===1?NETWORK_PITCH:.13;orient=null}else orient=[near,target===1?NETWORK_PITCH:.13]}
@@ -568,16 +646,23 @@
   let pickedVertex=-1;
   canvas.addEventListener('pointerdown',e=>{
     finishIntro();
-    hoverTarget=0;clearSway(networkRest());orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
+    if(pointer||(e.pointerType==='mouse'&&e.button!==0))return;
+    closeLens();hoverTarget=0;clearSway(networkRest());orient=null;pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now(),lens:false};dragged=false;rotVelocity=[0,0];canvas.setPointerCapture(e.pointerId);tip.hidden=true;
+    const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top);const vertex=pickedVertex,id=e.pointerId;
+    if(vertex>=0&&target<=.12){holdTimer=setTimeout(()=>{holdTimer=0;if(pointer?.id===id&&!dragged&&openLens(vertex)){pointer.lens=true;request()}},360)}
+    request();
   });
   canvas.addEventListener('pointermove',e=>{
     const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     if(pointer){
+      if(pointer.id!==e.pointerId)return;
+      if(pointer.lens){pick(x,y);if(pickedVertex>=0)openLens(pickedVertex);request();return}
       const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y,dt=Math.max(.016,(performance.now()-pointer.time)/1000);
-      if(Math.abs(dx)+Math.abs(dy)>2)dragged=true;
+      if(!dragged&&Math.hypot(dx,dy)<4)return;
+      dragged=true;cancelHold();closeLens();
       yaw+=dx*.009;pitch=clamp(pitch+dy*.009,-1.45,1.45);
       rotVelocity=[clamp(dx*.009/dt,-2.5,2.5),clamp(dy*.009/dt,-2.5,2.5)];
-      pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};request();return;
+      pointer={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now(),lens:false};request();return;
     }
     if(e.pointerType==='touch')return;
     hover=pick(x,y);
@@ -589,31 +674,40 @@
     request();
   });
   canvas.addEventListener('pointerup',e=>{
-    if(!pointer)return;
-    if(!dragged&&morph<.12){
+    if(!pointer||pointer.id!==e.pointerId)return;
+    const held=pointer.lens;closeLens();
+    if(!dragged&&!held&&morph<.12){
       const r=canvas.getBoundingClientRect(),id=pick(e.clientX-r.left,e.clientY-r.top),g=pickedVertex<0?0:primary(vw.subarray(pickedVertex*THEMES,pickedVertex*THEMES+THEMES));
       if(id&&g)select(g===focus?0:g)
     }
+    if(held||performance.now()-pointer.time>120)rotVelocity=[0,0];
     pointer=null;request();
   });
-  canvas.addEventListener('pointercancel',()=>{pointer=null;rotVelocity=[0,0];request()});
+  function cancelPointer(e){if(pointer&&pointer.id===e.pointerId){pointer=null;closeLens();rotVelocity=[0,0];request()}}
+  canvas.addEventListener('pointercancel',cancelPointer);
+  canvas.addEventListener('lostpointercapture',cancelPointer);
+  canvas.addEventListener('contextmenu',e=>{if(pointer?.lens||lensLevel>.05)e.preventDefault()});
   canvas.addEventListener('pointerleave',()=>{hover=0;hoverTarget=0;tip.hidden=true;request()});
-  canvas.addEventListener('wheel',e=>{finishIntro();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
+  canvas.addEventListener('wheel',e=>{finishIntro();closeLens();clearEcho();e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.62,1.0);request()},{passive:false});
   canvas.addEventListener('keydown',e=>{
     finishIntro();
+    if(e.code==='Space'&&target<=.12){e.preventDefault();if(!e.repeat){pick(viewW/2,viewH/2);keyLens=openLens(pickedVertex)}return}
+    closeLens();clearEcho();
     const keys={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,-.13],ArrowDown:[0,.13]};
     if(keys[e.key]){clearSway(networkRest());orient=null;e.preventDefault();yaw+=keys[e.key][0];pitch=clamp(pitch+keys[e.key][1],-1.45,1.45)}
     else if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.12,.62,1.0);
     else if(e.key==='-')zoom=clamp(zoom/1.12,.62,1.0);
     else if(e.key==='Home'){e.preventDefault();reset()}else return;request();
   });
+  canvas.addEventListener('keyup',e=>{if(e.code==='Space'){closeLens();e.preventDefault();request()}});
+  canvas.addEventListener('blur',()=>{if(keyLens){closeLens();request()}});
   function translate(){document.querySelectorAll('.brain-cinema [data-en]').forEach(el=>el.textContent=cn()?el.dataset.zh:el.dataset.en);buttonLabel();document.querySelectorAll('[data-focus]').forEach(b=>b.title=descriptions[Number(b.dataset.focus)][cn()?1:0])}
   new MutationObserver(()=>{translate();request()}).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});translate();
   new ResizeObserver(resize).observe(stage);
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get lensLevel(){return lensLevel},get echoCount(){return echoes.length},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}

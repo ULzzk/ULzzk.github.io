@@ -19,7 +19,7 @@
   <script defer src="site.js"></script>
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
-  <script defer src="brain.js?v=20261225c"></script>
+  <script defer src="brain.js?v=20261225d"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -64,7 +64,7 @@
         <figure class="art brain-cinema" aria-label="Interactive neural sculpture">
           <div class="neural-stage">
             <canvas id="neural-links" aria-hidden="true"></canvas>
-            <canvas id="brain" width="1280" height="960" tabindex="0" role="img" aria-label="Neural sculpture. Drag to rotate, use arrow keys or scroll to zoom. Home resets the view."></canvas>
+            <canvas id="brain" width="1280" height="960" tabindex="0" role="img" aria-label="Neural sculpture. Drag to rotate, hold cortex to reveal a local network, use arrow keys or scroll to zoom. Hold Space for a local view. Home resets the view."></canvas>
             <div id="neural-tip" role="status" hidden></div>
           </div>
           <div class="neural-controls">
@@ -94,7 +94,7 @@
               <button type="button" id="reset" aria-label="Reset view" title="Reset view">↺</button>
             </div>
           </div>
-          <figcaption><span>Drag to rotate</span><small data-en="Illustration · DK cortical atlas" data-zh="DK 皮层图谱 · 示意">Illustration · DK cortical atlas</small></figcaption>
+          <figcaption><span data-en="Drag to rotate · Hold cortex to reveal" data-zh="拖动旋转 · 长按皮层透视">Drag to rotate · Hold cortex to reveal</span><small data-en="Illustration · DK cortical atlas" data-zh="DK 皮层图谱 · 示意">Illustration · DK cortical atlas</small></figcaption>
         </figure>
       </div>
     </section>
