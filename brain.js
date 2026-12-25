@@ -120,13 +120,36 @@
     for(const a of aa)edge(a,b,g);edge(b,c,g);
     for(const out of layerNodes[3])edge(c,out,g);
   }
-  const STRIDE=26,packed=[],routes=Array.from({length:THEMES+1},()=>[]);
-  function add(p,id,shade,delays){
+  // Build a reduced surface graph from the actual cortical mesh. Vertices are
+  // grouped inside spatial cells only if mesh-connected; edges are inherited
+  // from the original faces. This is surface geometry, not structural connectivity.
+  const cell=.105,cellKeys=Array.from({length:V},(_,i)=>[i<N?0:1,...Array.from({length:3},(_,k)=>Math.floor(pos[i*3+k]/cell))].join(':'));
+  const parent=Int32Array.from({length:V},(_,i)=>i);
+  function find(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+  for(let i=0;i<V;i++)for(let j=0;j<adj[i].length;j+=2){const k=adj[i][j];if(k>i&&cellKeys[i]===cellKeys[k]){const a=find(i),b=find(k);if(a!==b)parent[b]=a}}
+  const bins=new Map(),clusterOf=new Uint16Array(V),surfaceNodes=[],surfaceEdges=[];
+  for(let i=0;i<V;i++){const k=find(i);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}
+  for(const bin of bins.values()){
+    const c=[0,0,0];for(const i of bin)for(let k=0;k<3;k++)c[k]+=pos[i*3+k]/bin.length;
+    let vertex=bin[0],best=Infinity;
+    for(const i of bin){const d=(pos[i*3]-c[0])**2+(pos[i*3+1]-c[1])**2+(pos[i*3+2]-c[2])**2;if(d<best){best=d;vertex=i}}
+    const n=surfaceNodes.length;for(const i of bin)clusterOf[i]=n;
+    surfaceNodes.push([pos[vertex*3],pos[vertex*3+1],pos[vertex*3+2]]);
+  }
+  const usedEdges=new Set();
+  for(let i=0;i<V;i++)for(let j=0;j<adj[i].length;j+=2){
+    const a=clusterOf[i],b=clusterOf[adj[i][j]];if(a===b)continue;
+    const lo=Math.min(a,b),hi=Math.max(a,b),key=lo*surfaceNodes.length+hi;if(usedEdges.has(key))continue;
+    usedEdges.add(key);const A=surfaceNodes[lo],B=surfaceNodes[hi];
+    if(Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])<.20)surfaceEdges.push([lo,hi])
+  }
+  const STRIDE=29,packed=[],routes=Array.from({length:THEMES+1},()=>[]);
+  function add(p,id,shade,delays,vertex){
     const w=weights(id,p),g=primary(w),j=packed.length;
     // Target lane is distinct from biological selectivity: neutral points supply the abstraction.
-    packed.push(...p,0,0,0,g,rand(),shade,0,...w,...delays);routes[g].push(j);
+    packed.push(...p,0,0,0,g,rand(),shade,0,...w,...delays,...surfaceNodes[clusterOf[vertex]]);routes[g].push(j);
   }
-  for(let i=0;i<V;i++)add([pos[i*3],pos[i*3+1],pos[i*3+2]],labels[i],mesh[i*4+3]/255,arrival.subarray(i*THEMES,(i+1)*THEMES));
+  for(let i=0;i<V;i++)add([pos[i*3],pos[i*3+1],pos[i*3+2]],labels[i],mesh[i*4+3]/255,arrival.subarray(i*THEMES,(i+1)*THEMES),i);
   for(let off=0;off<=N;off+=N)for(let f=0;f<face.length;f+=3){
     const a=off+face[f],b=off+face[f+1],c=off+face[f+2], A=a*3,B=b*3,C=c*3;
     const dx=pos[B]-pos[A],dy=pos[B+1]-pos[A+1],dz=pos[B+2]-pos[A+2];
@@ -135,9 +158,9 @@
     const count=clamp(Math.ceil(area*1850),1,4);
     for(let j=0;j<count;j++){
       let u=rand(),v=rand();if(u+v>1){u=1-u;v=1-v}
-      const w=1-u-v,id=labels[u>=v&&u>=w?b:v>=w?c:a];
+      const w=1-u-v,vertex=u>=v&&u>=w?b:v>=w?c:a,id=labels[vertex];
       const delays=Array.from({length:THEMES},(_,g)=>w*arrival[a*THEMES+g]+u*arrival[b*THEMES+g]+v*arrival[c*THEMES+g]);
-      add([pos[A]+u*dx+v*ex,pos[A+1]+u*dy+v*ey,pos[A+2]+u*dz+v*ez],id,(w*mesh[a*4+3]+u*mesh[b*4+3]+v*mesh[c*4+3])/255,delays);
+      add([pos[A]+u*dx+v*ex,pos[A+1]+u*dy+v*ey,pos[A+2]+u*dz+v*ez],id,(w*mesh[a*4+3]+u*mesh[b*4+3]+v*mesh[c*4+3])/255,delays,vertex);
     }
   }
   // Allocate anatomically associated points to their matching conceptual stream.
@@ -162,13 +185,11 @@
   let focusWeights=[1,...Array(THEMES).fill(0)],rotVelocity=[0,0],pointer=null,dragged=false,visible=true,paused=false;
   let waveId=0,wave=1.25;
   let hoverPoint=[0,0,0],hoverGoal=[0,0,0],hoverLevel=0,hoverTarget=0,morphTravel=null;
-  // A transient local optical analogy: nearby cortical points form a miniature
-  // abstract network, not a map of microscopic anatomy or measured connectivity.
-  let lensAnchor=[0,0,0],lensGoal=[0,0,0],lensLevel=0,lensTarget=0,holdTimer=0,keyLens=false;
-  const lensNodes=[4,3,2].flatMap((n,l)=>Array.from({length:n},(_,i)=>[l*.26-.26,(i-(n-1)/2)*.125,.075]));
-  const lensEdges=[[0,4],[0,5],[1,4],[1,5],[2,5],[2,6],[3,5],[3,6],[4,7],[5,7],[5,8],[6,8]];
-  const lensIndex=(x,route)=>{const layer=x<-.65?0:x<.65?1:2,n=[4,3,2][layer];return [0,4,7][layer]+(route-1)%n};
-  const lensWeight=(x,y,z)=>lensLevel*(1-smooth((Math.hypot(x-lensAnchor[0],y-lensAnchor[1],z-lensAnchor[2])-.27)/.19));
+  // The lens coarsens only the selected local patch, in object space, so each
+  // anatomical position reveals a different set of mesh-derived nodes and edges.
+  let lensAnchor=[0,0,0],lensGoal=[0,0,0],lensLevel=0,lensTarget=0,holdTimer=0,keyLens=false,lensEdgeCount=0,lensSignature=0;
+  const lensWeight=(x,y,z)=>lensLevel*(1-smooth((Math.hypot(x-lensAnchor[0],y-lensAnchor[1],z-lensAnchor[2])-.22)/.22));
+  const lensDepth=(z,center)=>smooth((z-center+.31)/.23);
   function cancelHold(){if(holdTimer){clearTimeout(holdTimer);holdTimer=0}}
   function closeLens(){cancelHold();lensTarget=0;keyLens=false}
   function openLens(vertex){
@@ -254,11 +275,11 @@
     const k=scale*(1+.17*q[2]);return [viewW/2+q[0]*k,viewH/2+q[1]*k,q[2]];
   }
   function project(p,m){return projectView(rotated(p,m))}
-  function localView(q,j,center,a){
+  function localView(q,j,m,a){
     if(a<.001)return q;
-    const n=lensNodes[lensIndex(particles[j+3],particles[j+9])],s=particles[j+7];
-    const r=.014*Math.sqrt(fract(s*97.17)),theta=TAU*fract(s*37.29);
-    return q.map((v,k)=>lerp(v,center[k]+n[k]+[r*Math.cos(theta),r*Math.sin(theta),.022*(s-.5)][k],a));
+    const n=rotated([particles[j+26],particles[j+27],particles[j+28]],m),s=particles[j+7];
+    const r=.007*Math.sqrt(fract(s*97.17)),theta=TAU*fract(s*37.29);
+    return q.map((v,k)=>lerp(v,n[k]+[r*Math.cos(theta),r*Math.sin(theta),.024+.012*(s-.5)][k],a));
   }
   function posAt(i, morphValue){
     const j=i*STRIDE,s=particles[j+7],src=[particles[j],particles[j+1],particles[j+2]],dst=[particles[j+3],particles[j+4],particles[j+5]],f=settle(src[0],s,morphValue);
@@ -273,7 +294,7 @@
   }
   function gpu(gl){
     const vertex=`
-      attribute vec3 a_source,a_target;
+      attribute vec3 a_source,a_target,a_lensNode;
       attribute vec4 a_meta,a_w1234,a_w5678,a_d1234,a_d5678;
       uniform vec3 u_x,u_y,u_z,u_hover,u_lens;
       uniform vec2 u_size;
@@ -307,18 +328,15 @@
           spark=step(.968,fract(a_seed*73.31))*(1.-flight);
         }
         vec3 p=vec3(dot(u_x,q),dot(u_y,q),dot(u_z,q));
-        float lens=u_lensLevel*(1.-smoothstep(.27,.46,length(a_source-u_lens)));
-        float aperture=0.;
+        float lens=0.,aperture=0.;
         if(u_lensLevel>.001){
           vec3 center=vec3(dot(u_x,u_lens),dot(u_y,u_lens),dot(u_z,u_lens));
-          // Transparently clear the folded surfaces behind the local optical field.
-          aperture=u_lensLevel*(1.-smoothstep(.28,.43,length(p.xy-center.xy)));
+          lens=u_lensLevel*(1.-smoothstep(.22,.44,length(a_source-u_lens)))*smoothstep(-.31,-.08,p.z-center.z);
+          aperture=u_lensLevel*(1.-smoothstep(.23,.44,length(p.xy-center.xy)));
           if(lens>.001){
-          float layer=a_target.x<-.65?0.:a_target.x<.65?1.:2.;
-          float rows=4.-layer,row=mod(a_route-1.,rows);
-          float r=.014*sqrt(fract(a_seed*97.17)),theta=6.2831853*fract(a_seed*37.29);
-          vec3 node=center+vec3(layer*.26-.26,(row-(rows-1.)*.5)*.125,.075)+vec3(r*cos(theta),r*sin(theta),.022*(a_seed-.5));
-          p=mix(p,node,lens);
+            float r=.007*sqrt(fract(a_seed*97.17)),theta=6.2831853*fract(a_seed*37.29);
+            vec3 node=vec3(dot(u_x,a_lensNode),dot(u_y,a_lensNode),dot(u_z,a_lensNode))+vec3(r*cos(theta),r*sin(theta),.024+.012*(a_seed-.5));
+            p=mix(p,node,lens);
           }
         }
         float depth=clamp(.5+.48*p.z,0.,1.);
@@ -387,9 +405,9 @@
         rgb=mix(rgb,mix(vec3(.16,.40,.60),vec3(.57,.85,1.),u_theme),spark*.75);
         alpha=alpha*mix(.035,1.,reveal)+spark*.47;
         rgb=mix(rgb,mix(vec3(.03,.38,.58),vec3(.42,.85,1.),u_theme),lens*.83);
-        alpha=mix(alpha,.23+.37*pow(a_seed,4.),lens*.76)*(1.-.93*aperture*(1.-lens));
+        alpha=mix(alpha,.035+.14*pow(a_seed,4.),lens*.94)*(1.-.79*aperture*(1.-lens));
         v_color=vec4(rgb,clamp(alpha,0.,.95));
-        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark+.85*localLight+.20*flow+.36*lens)*(1.+.18*p.z);
+        gl_PointSize=u_pixel*(.88+1.45*pow(a_seed,7.)+.55*active+.32*allGlow+.23*f+1.18*head+1.25*spark+.85*localLight+.20*flow+.08*lens)*(1.+.18*p.z);
       }`;
     const fragment=`
       precision mediump float; varying mediump vec4 v_color;
@@ -403,7 +421,7 @@
     if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
     gl.useProgram(pr);
     const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,particles,gl.STATIC_DRAW);
-    for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88]]){
+    for(const [name,size,offset] of [['a_source',3,0],['a_target',3,12],['a_meta',4,24],['a_w1234',4,40],['a_w5678',4,56],['a_d1234',4,72],['a_d5678',4,88],['a_lensNode',3,104]]){
       const at=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,STRIDE*4,offset)
     }
     const u={};for(const name of ['x','y','z','size','scale','morph','time','pixel','focus0','focus1','focus2','focus3','focus4','focus5','focus6','focus7','focus8','theme','wave','waveId','intro','hover','hoverLevel','live','lens','lensLevel'])u[name]=gl.getUniformLocation(pr,'u_'+name);
@@ -421,7 +439,7 @@
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,viewW,viewH);
       const buckets=Array.from({length:THEMES+2},()=>Array.from({length:6},()=>[])),lensCenter=rotated(lensAnchor,m);
       for(let i=0;i<count;i+=3){
-        const j=i*STRIDE,s=particles[j+7],pv=rotated(posAt(i,morph),m),lens=lensLevel>.002?lensWeight(particles[j],particles[j+1],particles[j+2]):0,q=projectView(localView(pv,j,lensCenter,lens)),route=particles[j+9],f=settle(particles[j],s,morph);
+        const j=i*STRIDE,s=particles[j+7],pv=rotated(posAt(i,morph),m),lens=lensLevel>.002?lensWeight(particles[j],particles[j+1],particles[j+2])*lensDepth(pv[2],lensCenter[2]):0,q=projectView(localView(pv,j,m,lens)),route=particles[j+9],f=settle(particles[j],s,morph);
         let g=f>.24?route:particles[j+6],active=0,best=0,head=0;
         for(let k=1;k<=THEMES;k++){const local=lerp(particles[j+9+k],route===k?1:0,f),d=k===waveId?lerp(particles[j+17+k],clamp((particles[j+3]+1.12)/2.24,0,1),f):0;const weight=local*focusWeights[k]*(k===waveId?waveGate(d):1);if(k===waveId)head=local*waveCrest(d);active+=weight;if(weight>best){best=weight;g=k}}
         const z=clamp(.5+q[2]*.48,0,1),pulse=.5+.5*Math.sin(t*1.65-particles[j]*6+particles[j+1]*4+s*1.1);
@@ -432,9 +450,9 @@
         if(localLight>.23||lens>.22)g=THEMES+1;
         let alpha=clamp(((.05+.13*particles[j+8]+.18*z+.18*Math.pow(s,9))*(.48+.52*focusWeights[0])+active*(.28+.30*pulse)+glow*.53+head*.55+flow*.16+localLight*.42+.045*beat)*lerp(.95,1,themeMix),0,.95);
         const flight=intro<1?introFlight(particles[j],s):1,spark=intro<1?introSpark(s)*(1-flight):0;
-        alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;if(lensLevel>.002)alpha=lerp(alpha,.23+.37*Math.pow(s,4),lens*.76)*(1-.93*lensLevel*(1-smooth((Math.hypot(pv[0]-lensCenter[0],pv[1]-lensCenter[1])-.28)/.15))*(1-lens));
+        alpha=alpha*lerp(.035,1,smooth((flight-.02)/.72))+spark*.47;if(lensLevel>.002)alpha=lerp(alpha,.035+.14*Math.pow(s,4),lens*.94)*(1-.79*lensLevel*(1-smooth((Math.hypot(pv[0]-lensCenter[0],pv[1]-lensCenter[1])-.23)/.21))*(1-lens));
         if((lensLevel>.002&&alpha<.025)||(intro<1&&alpha<.035))continue;
-        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark+.85*localLight+.20*flow+.36*lens)*Math.max(.85,viewW/620)*(1+.18*q[2]);
+        const k=Math.min(5,Math.floor(alpha*6)),r=(.72+1.3*Math.pow(s,7)+.30*active+.2*glow+.95*head+1.2*spark+.85*localLight+.20*flow+.08*lens)*Math.max(.85,viewW/620)*(1+.18*q[2]);
         buckets[g][k].push(q[0],q[1],r);
       }
       for(let g=0;g<=THEMES+1;g++){
@@ -454,17 +472,32 @@
     return [lerp(a[0],b[0],u),lerp(a[1],b[1],h)+Math.cos(angle)*arch,lerp(a[2],b[2],h)+Math.sin(angle)*arch*.8];
   }
   function drawLens(m){
+    lensEdgeCount=0;lensSignature=0;
     if(lensLevel<.005)return;
-    const center=rotated(lensAnchor,m),p=lensNodes.map(n=>projectView(n.map((v,k)=>v+center[k])));
-    const c=[lerp(.03,.44,themeMix),lerp(.39,.86,themeMix),lerp(.60,1,themeMix)],a=smooth((lensLevel-.14)/.65);
-    // A very light optical field; only the miniature graph stays crisp.
-    const q=projectView(center),r=fitScale*(1+.17*center[2])*.44;
-    const halo=lc.createRadialGradient(q[0],q[1],0,q[0],q[1],r);
-    halo.addColorStop(0,rgba(c,.07*a));halo.addColorStop(.76,rgba(c,.025*a));halo.addColorStop(1,rgba(c,0));
-    lc.fillStyle=halo;lc.fillRect(q[0]-r,q[1]-r,2*r,2*r);
-    lc.strokeStyle=rgba(c,.62*a);lc.lineWidth=1;
-    for(const [i,j] of lensEdges){const u=p[i],v=p[j],dx=(v[0]-u[0])*.46;lc.beginPath();lc.moveTo(u[0],u[1]);lc.bezierCurveTo(u[0]+dx,u[1],v[0]-dx,v[1],v[0],v[1]);lc.stroke()}
-    for(const v of p){lc.strokeStyle=rgba(c,.73*a);lc.lineWidth=.9;lc.beginPath();lc.arc(v[0],v[1],4.2,0,TAU);lc.stroke();lc.fillStyle=rgba(c,.82*a);lc.beginPath();lc.arc(v[0],v[1],1.5,0,TAU);lc.fill()}
+    const center=rotated(lensAnchor,m),a=smooth((lensLevel-.10)/.70);
+    const cold=[lerp(.04,.44,themeMix),lerp(.37,.80,themeMix),lerp(.63,1,themeMix)];
+    const teal=[lerp(.025,.34,themeMix),lerp(.49,.94,themeMix),lerp(.56,.92,themeMix)];
+    const projected=new Map();
+    for(let i=0;i<surfaceNodes.length;i++){
+      const n=surfaceNodes[i],w=lensWeight(...n);if(w<.012)continue;
+      const p=rotated(n,m),strength=w*lensDepth(p[2],center[2]);if(strength<.025)continue;
+      p[2]+=.024*strength;projected.set(i,{p:projectView(p),w:strength,d:p[2]})
+    }
+    // No circular diagram or canned topology: each thin filament is an actual
+    // surviving connection in the coarsened triangular cortical surface.
+    for(const [i,j] of surfaceEdges){
+      const u=projected.get(i),v=projected.get(j);if(!u||!v)continue;
+      const w=Math.min(u.w,v.w),d=(u.d+v.d)/2-center[2];if(w<.045)continue;
+      const c=cold.map((x,k)=>lerp(x,teal[k],clamp(.56+d*1.4,0,1)));
+      lc.strokeStyle=rgba(c,(.23+.37*w)*a*w);lc.lineWidth=.65+.38*w;
+      lc.beginPath();lc.moveTo(u.p[0],u.p[1]);lc.lineTo(v.p[0],v.p[1]);lc.stroke();
+      lensEdgeCount++;lensSignature=(Math.imul(lensSignature,31)+i*65537+j)>>>0;
+    }
+    for(const {p,w,d} of projected.values()){
+      const c=cold.map((x,k)=>lerp(x,teal[k],clamp(.56+(d-center[2])*1.4,0,1)));
+      const r=(1.15+.9*w)*Math.max(.78,Math.min(1.12,viewW/620));
+      lc.fillStyle=rgba(c,.78*a*w);lc.beginPath();lc.arc(p[0],p[1],r,0,TAU);lc.fill();
+    }
   }
   function connect(m){
     lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,viewW,viewH);drawLens(m);
@@ -683,7 +716,7 @@
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){last=0;request()}},{rootMargin:'70px'}).observe(stage);
   document.addEventListener('visibilitychange',()=>{paused=document.hidden;if(!paused){last=0;request()}});
   motion.addEventListener?.('change',()=>request());
-  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get lensLevel(){return lensLevel},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
+  window.neuralSculpture={backend,particleCount:count,get morph(){return morph},get target(){return target},get themeCount(){return THEMES},get focus(){return focus},get waveProgress(){return wave},get introProgress(){return intro},get hoverGlow(){return hoverLevel},get lensLevel(){return lensLevel},get lensEdges(){return lensEdgeCount},get lensSignature(){return lensSignature},get relayPhase(){return relayClock(focus||1)},get visualTime(){return t},get zoom(){return zoom},get theme(){return themeMix},get nodeCount(){return nodes.length},get edgeCount(){return edges.length},get fitScale(){return fitScale},get selectedWeights(){return descriptions[focus]},get orientation(){return [yaw,pitch]},get swayCenter(){return sway?.center??null},get bounds(){
     const m=axes();let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(let i=0;i<count;i++){const q=project(posAt(i,morph),m);xmin=Math.min(xmin,q[0]);xmax=Math.max(xmax,q[0]);ymin=Math.min(ymin,q[1]);ymax=Math.max(ymax,q[1])}
     return {xmin,xmax,ymin,ymax,width:viewW,height:viewH}
