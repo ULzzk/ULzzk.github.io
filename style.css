@@ -40,8 +40,8 @@ nav a[aria-current]::after{content:"";position:absolute;inset:auto 0 0;height:2p
 .tools{gap:9px}
 #language{font-size:14px;font-weight:550;position:relative}
 #language:after{content:"";position:absolute;right:-5px;height:16px;border-right:1px solid var(--rule)}
-#about{position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid var(--rule);background:linear-gradient(110deg,var(--paper) 15%,var(--sky) 70%,var(--wash) 135%)}
-#about:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(var(--grid) .85px,transparent 1px) center/22px 22px;mask-image:linear-gradient(90deg,transparent 28%,#0009 85%)}
+#about{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(to bottom,transparent calc(100% - 48px),var(--paper)),linear-gradient(110deg,var(--paper) 15%,var(--sky) 70%,var(--wash) 135%)}
+#about::before{content:none}
 .hero{display:grid;grid-template-columns:48% 52%;align-items:center;min-height:clamp(488px,40vw,560px);padding-block:42px}
 .intro{position:relative;z-index:1}
 .eyebrow,.meta{color:var(--blue);font:600 13px/1.5 var(--mono);letter-spacing:.115em;text-transform:uppercase;gap:12px}
@@ -96,7 +96,7 @@ h3{font-size:22px;letter-spacing:-.025em;line-height:1.35;font-weight:620}
 #friends h2{font-size:28px}
 #friends a{gap:10px;font-weight:550}
 #friends svg{width:15px}
-footer{background:var(--sky);border-top:1px solid var(--rule);padding-top:58px}
+footer{background:linear-gradient(to bottom,var(--paper) 0,color-mix(in srgb,var(--sky) 32%,var(--paper)) 42px);padding-top:58px}
 footer p{margin:18px 0 10px}
 .address{color:var(--blue);font-size:clamp(16px,2vw,23px);font-weight:500;gap:8px}
 .address button{font-size:15px}
@@ -128,7 +128,6 @@ dialog [role=status]:not(:empty){margin-top:10px;color:var(--blue)}
 }
 @media(max-width:700px){
   .wrap{width:88%}.hero{display:block;padding:49px 0 31px}
-  #about:before{mask-image:linear-gradient(transparent 26%,#0009)}
   .intro{max-width:475px;margin:auto}h1{font-size:clamp(45px,14.5vw,74px);margin:12px 0 14px}
   .actions{margin-top:22px;gap:12px}.eyebrow svg{width:36px}
   .art{width:104%;max-width:440px;margin:15px auto 0;left:50%;transform:translateX(-50%);margin-left:0}

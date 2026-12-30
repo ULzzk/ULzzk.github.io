@@ -2,17 +2,12 @@
 #about{
  --hero-ink:var(--ink);--hero-muted:var(--body);--hero-hint:#586b85;--hero-soft:#7a8ba2;
  --hero-outline:#c9d7e9;--hero-button:#fff9;--hero-strong:#174a85;
- background:radial-gradient(ellipse at 73% 46%,#eaf2fb 0,#f8fbff 43%,var(--paper) 76%);
- border-color:var(--rule);
+ background:linear-gradient(to bottom,transparent calc(100% - 48px),var(--paper)),radial-gradient(ellipse at 73% 46%,#eaf2fb 0,#f8fbff 43%,var(--paper) 76%);
 }
 :root[data-theme=dark] #about{
  --hero-ink:#f2f6ff;--hero-muted:#c0cde1;--hero-hint:#a2b3ce;--hero-soft:#8397b5;
  --hero-outline:#344863;--hero-button:#18283d99;--hero-strong:#b3d8ff;
- background:radial-gradient(ellipse at 73% 49%,#17283d 0,#0e1a2b 48%,var(--paper) 85%);
-}
-#about::before{
- background:linear-gradient(color-mix(in srgb,var(--grid) 24%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--grid) 24%,transparent) 1px,transparent 1px);
- background-size:43px 43px;mask-image:radial-gradient(ellipse at 73% 49%,#000 5%,transparent 77%);
+ background:linear-gradient(to bottom,transparent calc(100% - 48px),var(--paper)),radial-gradient(ellipse at 73% 49%,#17283d 0,#0e1a2b 48%,var(--paper) 85%);
 }
 #about .intro{color:var(--hero-ink)}
 #about #bio{color:var(--hero-muted)}
