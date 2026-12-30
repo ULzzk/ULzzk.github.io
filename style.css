@@ -150,3 +150,24 @@ dialog [role=status]:not(:empty){margin-top:10px;color:var(--blue)}
   .block,.paper,.topics,.degree{break-inside:avoid}
   .hero{min-height:0}.block{padding:24px 0}.art{max-width:300px}
 }
+
+/* Original quiet scientific sketches: strictly in the lower-page gutters. */
+.content-region{position:relative;isolation:isolate}
+.content-region>.wrap{position:relative;z-index:1}
+.page-sketches{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;
+  --sketch-ice:#8daebf;--sketch-lavender:#a1afd2;--sketch-mint:#8fbfb8;
+  --gutter:calc((100% - min(1120px,86%))/2);
+  --sketch-size:clamp(36px,calc(var(--gutter) - 32px),184px);
+  --sketch-inset:max(5px,calc(var(--gutter) - var(--sketch-size) - 24px))}
+:root[data-theme=dark] .page-sketches{--sketch-ice:#6f94ae;--sketch-lavender:#8c95c1;--sketch-mint:#77a9a5}
+.page-sketches svg{position:absolute;width:var(--sketch-size);height:auto;fill:none;stroke:currentColor;opacity:.78}
+.page-sketches .sketch-ice{stroke:var(--sketch-ice)}
+.page-sketches .sketch-lavender{stroke:var(--sketch-lavender)}
+.page-sketches .sketch-mint{stroke:var(--sketch-mint)}
+.page-sketches .sketch-lavender-fill{fill:var(--sketch-lavender)}
+.page-sketches .sketch-neuron{left:var(--sketch-inset);top:6%;color:var(--sketch-ice);transform:rotate(-12deg)}
+.page-sketches .sketch-waves{right:var(--sketch-inset);top:42%;color:var(--sketch-lavender);transform:rotate(6deg)}
+.page-sketches .sketch-synapse{left:var(--sketch-inset);bottom:7%;color:var(--sketch-mint);transform:rotate(-16deg)}
+:root[data-theme=dark] .page-sketches svg{opacity:.45}
+@media(min-width:1100px){.page-sketches{display:block}}
+@media print{.page-sketches{display:none!important}}
