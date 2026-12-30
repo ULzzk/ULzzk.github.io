@@ -27,7 +27,10 @@ img{border-radius:50%}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(20px);border-bottom:1px solid var(--rule)}
 .bar,.brand,nav,.tools,button,.actions,.btn,.eyebrow,figcaption,.links,.links a,.meta,#friends,#friends a,.address,.closing,.closing a,.dialog-head{display:flex;align-items:center}
 .bar{height:76px;justify-content:space-between}
-.brand{gap:11px;font-size:19px;font-weight:700;letter-spacing:-.6px}
+.brand{gap:9px;font-size:19px;font-weight:700;letter-spacing:-.6px;white-space:nowrap}
+.brand img{width:42px;height:42px;flex:none;object-fit:contain;border-radius:0}
+.school-link{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 45%,transparent);text-underline-offset:.16em;text-decoration-thickness:1px}
+.school-link:hover{color:var(--blue);text-decoration-color:currentColor}
 nav{gap:clamp(18px,2.8vw,40px);height:100%;color:var(--body);font-size:15px;font-weight:500}
 nav a{position:relative;height:100%;display:flex;align-items:center}
 nav a[aria-current]{color:var(--blue)}
@@ -115,7 +118,7 @@ dialog [role=status]:not(:empty){margin-top:10px;color:var(--blue)}
 }
 @media(max-width:820px){
   :root{scroll-padding-top:64px}
-  .bar{height:63px}.brand{font-size:17px}.brand img{width:32px;height:32px}
+  .bar{height:63px}.brand{font-size:17px}.brand img{width:36px;height:36px}
   #menu{display:flex}
   nav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;background:var(--paper);padding:12px 6% 20px;box-shadow:0 12px 24px #12264912;border-bottom:1px solid var(--rule)}
   nav.open{display:block}nav a{height:45px}nav a[aria-current]:after{display:none}

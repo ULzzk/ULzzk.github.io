@@ -47,8 +47,8 @@
   const translations = {
     'nav a:nth-child(1)':'简介','nav a:nth-child(2)':'论文','nav a:nth-child(3)':'研究方向',
     'nav a:nth-child(4)':'教育经历','nav a:nth-child(5)':'联系',
-    '.eyebrow span':'生物医学工程','h1':'詹泽铠',
-    '#bio':'我在<strong>南方科技大学（SUSTech）</strong>攻读生物医学工程学士学位，主要研究<em>脑电信号解码</em>与<em>脑机接口</em>，探索如何用人工智能理解大脑活动。',
+    '.eyebrow span':'生物医学工程','h1':'詹泽铠','.brand span':'詹泽铠',
+    '#bio':'我在<strong><a class="school-link" href="https://www.sustech.edu.cn/" target="_blank" rel="noopener noreferrer">南方科技大学（SUSTech）</a></strong>攻读生物医学工程学士学位，主要研究<em>脑电信号解码</em>与<em>脑机接口</em>，探索如何用人工智能理解大脑活动。',
     '.actions span':'联系我','figcaption span':'拖动旋转',
     '#publications h2':'学术论文','.meta span':'arXiv 预印本','time':'2026 年 9 月',
     '#summary':'TriDim 将脑电信号分成三个维度，分别表示通道、片段内的采样点和片段在整段记录中的位置。模型通过跨轴注意力学习三者之间的联系。',
@@ -57,7 +57,7 @@
     '.topics div:first-child p':'不同人的脑电信号有哪些共同规律？我关注跨被试解码，希望模型也能读懂从未参与训练的新个体的脑电信号。',
     '.topics div:last-child h3':'脑电表征学习',
     '.topics div:last-child p':'一小段波形的形态和更长时间内的变化规律，都可能包含有用的信息。我研究如何让人工智能模型同时学习不同时间尺度下的脑电特征。',
-    '#education h2':'教育经历','.degree h3':'南方科技大学','.degree p span':'生物医学工程 · 工学学士（在读）',
+    '#education h2':'教育经历','.degree h3':'<a class="school-link" href="https://www.sustech.edu.cn/" target="_blank" rel="noopener noreferrer">南方科技大学</a>','.degree p span':'生物医学工程 · 工学学士（在读）',
     '#friends h2':'友链','footer h2':'联系我','footer p':'欢迎来信讨论 TriDim、脑电解码或潜在的研究合作。',
     '.closing a span':'返回顶部','#copy-bib span':'复制 BibTeX'
   };
