@@ -1,5 +1,4 @@
-
-/* Editorial typography and restrained cool palette. */
+/* Muted cool palette; all layout remains in the original stylesheets. */
 :root{
   --paper:#ffffff;--sky:#f7f9fc;--wash:#edf2f8;--grid:#c5d4e3;
   --ink:#1b293b;--body:#46566a;--quiet:#5d6f83;--rule:#dfe6ed;
@@ -11,32 +10,8 @@
   --blue:#a5c1de;--btn:#416b94;
 }
 ::selection{background:#d6e4f1;color:#20354b}
-header{border-bottom-color:color-mix(in srgb,var(--rule) 65%,transparent)}
-.brand{letter-spacing:-.35px}
-nav{background:color-mix(in srgb,var(--sky) 78%,transparent);box-shadow:0 2px 7px #1b293b06}
-nav a[aria-current]{box-shadow:0 1px 4px #1b293b12}
-:root[data-theme=dark] nav a[aria-current]{box-shadow:0 1px 5px #0004}
-#about{background:linear-gradient(to bottom,transparent calc(100% - 43px),var(--paper)),linear-gradient(110deg,var(--paper) 22%,var(--sky) 74%,var(--wash) 140%)}
-.eyebrow,.meta{letter-spacing:.09em}
-h1{letter-spacing:-.034em}
-#bio{line-height:1.75}
-:lang(zh-CN) #bio{line-height:1.9}
-.btn{border-color:var(--grid);border-radius:8px}
-.primary{background:var(--btn);border-color:transparent;box-shadow:0 4px 12px #425f7d22}
+.primary{box-shadow:0 5px 14px #425f7d22}
 .primary:hover{background:#345b80;color:#fff}
 :root[data-theme=dark] .primary:hover{background:#527da7}
-.block{padding:58px 0 8px}
-h2{font-size:clamp(32px,3vw,42px);letter-spacing:-.025em}
-.block h2{gap:18px;margin-bottom:27px}
-.block h2:after{flex:0 0 54px;width:54px;background:color-mix(in srgb,var(--blue) 35%,var(--rule))}
-.paper h3{letter-spacing:-.025em}
-.authors strong{box-shadow:inset 0 -2px color-mix(in srgb,var(--grid) 70%,var(--paper))}
-.topics{gap:8%}
-#friends{margin-top:45px;margin-bottom:58px;border-top-color:var(--rule)}
-footer{background:linear-gradient(to bottom,var(--paper) 0,color-mix(in srgb,var(--sky) 45%,var(--paper)) 44px);padding-top:52px}
-.closing{border-top-color:var(--rule)}
 .page-sketches{--sketch-ice:#8ea9bd;--sketch-lavender:#a4afd2;--sketch-mint:#92b9b3}
 :root[data-theme=dark] .page-sketches{--sketch-ice:#7896b0;--sketch-lavender:#929fc2;--sketch-mint:#7ca8a5}
-@media(max-width:820px){nav{background:var(--paper)}}
-@media(max-width:700px){.block{padding:41px 0 6px}.block h2{gap:14px;margin-bottom:23px}.block h2:after{flex-basis:36px;width:36px}.topics{gap:28px}#friends{margin-top:30px;margin-bottom:38px}footer{padding-top:38px}}
-@media print{.block{padding:24px 0}}
