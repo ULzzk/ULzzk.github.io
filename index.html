@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="interactions.css?v=20270101b">
   <script defer src="site.js?v=20261230"></script>
   <script defer src="interactions.js?v=20270101b"></script>
-  <link rel="stylesheet" href="neural-mural.css?v=20270101">
+  <link rel="stylesheet" href="neural-mural.css?v=20270101b">
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
   <script defer src="brain.js?v=20261225f"></script>
@@ -57,92 +57,52 @@
     <svg viewBox="0 0 1600 900" preserveAspectRatio="none" focusable="false" aria-hidden="true">
       <defs>
         <linearGradient id="mural-axon-ink" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stop-color="var(--mural-blue)"/><stop offset=".51" stop-color="var(--mural-teal)"/><stop offset="1" stop-color="var(--mural-violet)"/>
+          <stop offset="0" stop-color="var(--mural-blue)"/><stop offset=".52" stop-color="var(--mural-violet)"/><stop offset="1" stop-color="var(--mural-teal)"/>
         </linearGradient>
       </defs>
-      <!-- The same continuous field exists behind the entire page, including the masked centre. -->
-      <g class="mural-distance">
-        <path d="M-30 104 C13 90 33 65 57 25 S88 -15 122 -26 M27 76 C14 58 12 38 1 27 M51 37 C68 49 85 52 101 41"/>
-        <path d="M-24 766 C20 744 22 702 57 684 C112 655 157 692 216 649 C278 603 325 569 388 576 C469 585 514 668 599 657"/>
-        <path d="M54 686 C46 661 32 651 10 649 M116 679 C147 653 140 628 150 607 M203 656 C214 673 232 681 254 677"/>
-        <path d="M416 24 C449 106 508 110 546 167 S566 282 621 324 C661 355 698 345 730 389"/>
-        <path d="M911 728 C954 670 1005 666 1063 692 C1141 726 1173 781 1250 767 S1385 726 1432 790 C1460 827 1509 850 1564 847 C1589 847 1607 831 1624 814"/>
-        <path d="M1431 789 C1411 830 1392 840 1370 859 M1502 835 C1496 867 1514 887 1537 907 M1564 847 C1553 823 1575 793 1594 780"/>
-        <path d="M1428 -22 C1431 34 1481 64 1534 74 C1564 80 1595 95 1619 123 M1534 74 C1551 52 1576 44 1609 47 M1481 52 C1485 17 1511 8 1530 -4"/>
-      </g>
-      <!-- Left cell: a single continuous arbor, sweeping outward to the cropped edge. -->
+      <!-- One continuous neuronal illustration, deliberately composed with large areas of empty paper. -->
       <g class="mural-cell mural-cool">
-        <path class="mural-body" d="M112 398 C102 384 106 369 101 350 C123 368 137 371 151 363 C163 356 171 341 179 333 C176 357 184 374 201 383 C214 390 229 389 249 385 C231 398 211 411 207 430 C203 451 214 468 224 481 C201 469 187 468 173 477 C160 487 153 507 151 524 C143 499 134 479 117 470 C101 462 85 463 68 469 C82 452 87 434 81 421 C74 407 57 395 40 389 C70 394 95 415 112 398Z"/>
-        <path class="mural-inner" d="M125 400 C132 388 148 382 163 388 C180 395 190 410 187 429 C184 449 168 460 149 457 C128 453 118 438 119 421 C119 411 121 405 125 400Z"/>
-        <path class="mural-organelle" d="M134 417 C134 407 143 400 152 402 C165 403 173 413 171 423 C168 434 158 442 146 438 C137 435 132 426 134 417Z M155 410 C162 412 164 420 159 425 C155 428 150 427 149 423"/>
-        <path class="mural-twig" d="M112 419 C102 419 100 428 107 434 M199 416 C190 422 193 431 198 437 M151 466 C154 471 164 470 170 464"/>
-        <!-- Apical branches, broad at the origin and delicate at their tips. -->
-        <path class="mural-trunk" d="M101 350 C99 321 115 299 111 271 C108 244 82 231 79 203 C76 173 95 151 105 126 C118 97 113 63 124 35 C132 14 148 -1 152 -24"/>
-        <path class="mural-contour" d="M106 347 C104 319 120 297 116 270 C112 241 87 228 84 202 C81 174 100 152 110 126 C122 95 117 65 128 36"/>
-        <path class="mural-branch" d="M111 272 C134 250 162 243 169 211 C174 185 169 157 194 135 C218 114 249 113 271 88"/>
-        <path class="mural-twig" d="M170 210 C190 196 206 192 224 201 M187 144 C199 148 216 143 229 132 M239 113 C239 97 251 84 260 70 M224 201 C236 212 246 219 260 217"/>
-        <path class="mural-branch" d="M79 205 C52 193 36 174 21 150 C9 131 -8 122 -29 115 M36 173 C18 179 4 175 -11 164 M21 150 C25 128 16 109 6 98"/>
-        <path class="mural-branch" d="M106 127 C85 116 68 96 61 75 C53 56 34 43 15 36 M66 87 C51 88 36 80 31 66 M61 75 C68 54 70 38 59 23"/>
-        <path class="mural-twig" d="M123 37 C151 40 176 28 192 8 M158 34 C161 48 173 62 189 64 M137 13 C132 -4 119 -12 101 -21"/>
-        <!-- Broad lateral branches disappearing past the visible paper edges. -->
-        <path class="mural-trunk" d="M40 389 C20 387 2 375 -15 360 C-37 340 -55 338 -77 340"/>
-        <path class="mural-branch" d="M19 383 C9 361 16 340 7 318 C-3 296 -18 289 -37 282"/>
-        <path class="mural-twig" d="M8 321 C24 315 32 304 37 291 M4 312 C-13 315 -22 305 -29 291"/>
-        <path class="mural-trunk" d="M179 333 C180 302 202 282 232 270 C254 261 279 265 304 250 C333 234 344 213 358 184"/>
-        <path class="mural-branch" d="M233 270 C237 246 229 232 230 213 C232 198 247 185 267 180 M230 216 C214 211 203 204 200 191"/>
-        <path class="mural-twig" d="M287 258 C300 279 324 288 348 282 M310 246 C326 241 348 246 364 258"/>
-        <!-- Descending arbor fills the lower margin instead of floating as a separate icon. -->
-        <path class="mural-trunk" d="M151 524 C153 555 138 580 114 602 C91 624 80 647 88 676 C97 707 125 719 131 748 C137 779 119 808 120 840 C120 864 134 886 141 910"/>
-        <path class="mural-contour" d="M155 524 C157 559 141 585 118 606 C96 626 85 649 92 675 C101 705 129 718 135 747"/>
-        <path class="mural-branch" d="M111 605 C85 603 62 594 52 573 C41 548 18 543 -11 538 M54 579 C35 587 20 601 17 622 M71 599 C68 620 49 637 29 641"/>
-        <path class="mural-branch" d="M89 674 C61 685 38 709 28 732 C17 760 26 790 4 811 M29 731 C14 724 -4 719 -28 727 M24 765 C41 776 53 792 47 812"/>
-        <path class="mural-branch" d="M132 749 C164 745 193 760 214 781 C235 804 259 816 288 817 M188 763 C198 745 214 736 232 738 M218 785 C211 809 220 831 239 845"/>
-        <path class="mural-twig" d="M120 839 C99 844 83 858 72 881 M126 865 C154 862 168 876 174 899 M47 812 C58 825 63 838 61 850"/>
-        <path class="mural-branch" d="M68 469 C41 477 36 498 12 509 C-5 518 -23 520 -43 511 M38 491 C20 485 10 469 -4 463"/>
+        <path class="mural-body" d="M122 364 C111 358 104 368 97 380 C104 389 116 398 127 404 C135 409 139 421 142 435 C151 419 161 409 174 405 C187 402 192 397 199 392 C182 389 175 385 169 375 C162 364 160 351 160 342 C151 353 146 361 137 364 C132 366 127 366 122 364Z"/>
+        <path class="mural-inner" d="M134 375 C145 371 157 377 161 388 C164 399 155 408 144 408 C131 407 123 398 125 388 C127 381 130 377 134 375Z"/>
+        <path class="mural-organelle" d="M137 386 C140 382 147 382 150 387 C153 391 150 396 146 397 C141 398 137 393 137 386Z"/>
+        <!-- Four rounded, restrained branches from the same soma. -->
+        <path class="mural-trunk" d="M122 364 C111 338 115 313 99 286 C83 261 61 250 55 224 C50 203 57 182 53 160"/>
+        <path class="mural-branch" d="M99 286 C128 276 145 252 151 228 C156 208 168 198 182 191"/>
+        <path class="mural-twig" d="M55 224 C32 215 22 199 17 180 M151 228 C137 210 135 195 139 179"/>
+        <path class="mural-trunk" d="M160 342 C163 320 182 305 203 290 C227 271 240 251 246 223"/>
+        <path class="mural-twig" d="M203 290 C222 295 240 290 253 276"/>
+        <path class="mural-trunk" d="M97 380 C71 373 52 368 37 348 C21 327 9 312 -12 307"/>
+        <path class="mural-twig" d="M38 349 C15 355 2 369 -5 385"/>
+        <path class="mural-trunk" d="M142 435 C144 462 123 484 98 503 C75 522 61 545 68 570 C74 594 89 607 92 633"/>
+        <path class="mural-branch" d="M98 503 C82 494 61 485 37 491 C16 496 5 508 -7 520"/>
+        <path class="mural-twig" d="M68 570 C48 574 33 590 28 608"/>
       </g>
-      <!-- Transverse axons form the continuous composition hidden behind the central content. -->
+      <!-- A single long axon runs through the hidden centre. It is a real part of the drawing,
+           not a line artificially connecting unrelated decorations. -->
       <g class="mural-axon">
-        <path class="mural-trunk" stroke="url(#mural-axon-ink)" d="M249 385 C345 352 421 421 523 439 C650 460 748 342 856 352 C1015 366 1101 476 1206 442 C1289 415 1330 315 1417 309 C1451 307 1473 331 1491 342"/>
-        <path class="mural-contour" stroke="url(#mural-axon-ink)" d="M250 390 C347 360 420 427 522 445 C650 466 747 347 857 358 C1015 372 1101 481 1207 448 C1291 421 1333 319 1417 315"/>
-        <path class="mural-branch" stroke="var(--mural-teal)" d="M224 481 C294 518 344 502 418 541 C523 598 592 572 665 518 C724 474 808 462 889 508 C965 551 1009 614 1102 603 C1192 592 1242 523 1328 527 C1380 530 1406 565 1436 572"/>
-        <path class="mural-branch" stroke="var(--mural-violet)" d="M522 439 C538 406 553 388 586 373 C627 354 650 370 678 344 M857 352 C865 305 892 286 935 277 C981 268 1009 232 1017 207 M1102 603 C1125 632 1156 639 1183 627"/>
-        <path class="mural-twig" stroke="var(--mural-teal)" d="M418 541 C408 562 418 586 440 600 M889 508 C897 483 927 475 948 482 M1206 442 C1234 464 1251 483 1246 507"/>
+        <path class="mural-trunk" stroke="url(#mural-axon-ink)" d="M199 392 C293 398 324 454 410 465 C533 481 606 405 731 416 C881 430 954 535 1080 512 C1207 489 1281 410 1385 443 C1414 452 1435 470 1461 477"/>
+        <path class="mural-contour" stroke="url(#mural-axon-ink)" d="M199 396 C291 402 324 459 410 469 C533 485 606 410 731 421 C881 435 954 540 1080 517 C1207 494 1281 414 1384 447"/>
+        <!-- Two sketched myelin sleeves progress along the same axon. -->
+        <path class="mural-sleeve" d="M380 458 C388 451 406 455 418 457 C429 460 430 469 421 474 C408 478 391 474 382 470 C377 468 377 462 380 458Z"/>
+        <path class="mural-sleeve" d="M1248 433 C1259 426 1276 422 1284 426 C1291 429 1290 437 1282 440 C1270 442 1258 447 1251 443 C1246 441 1245 437 1248 433Z"/>
+        <path class="mural-sleeve" d="M1334 433 C1347 432 1362 435 1371 440 C1377 445 1374 452 1367 453 C1356 449 1342 445 1334 445 C1328 443 1328 437 1334 433Z"/>
       </g>
-      <!-- Right cell: a different, complementary arbor, seen through the same paper opening. -->
+      <!-- The axon gently opens into its terminal arbor; no criss-crossing or giant cell bodies. -->
       <g class="mural-cell mural-warmcool">
-        <path class="mural-body" d="M1484 462 C1495 450 1496 429 1494 411 C1506 429 1516 440 1534 440 C1551 440 1563 430 1580 421 C1569 438 1565 455 1574 472 C1583 488 1598 495 1621 502 C1596 503 1580 514 1574 533 C1569 550 1574 573 1587 589 C1567 581 1544 575 1529 587 C1511 600 1509 620 1505 641 C1498 621 1490 602 1474 594 C1455 585 1436 592 1417 603 C1428 584 1438 566 1432 551 C1426 533 1410 521 1390 516 C1419 512 1439 510 1452 495 C1463 482 1459 464 1453 445 C1463 454 1472 469 1484 462Z"/>
-        <path class="mural-inner" d="M1497 478 C1514 467 1531 471 1546 486 C1556 496 1560 516 1553 534 C1545 556 1526 565 1507 560 C1488 556 1477 540 1476 521 C1476 505 1481 488 1497 478Z"/>
-        <path class="mural-organelle" d="M1503 501 C1514 493 1527 497 1534 508 C1542 520 1536 533 1526 538 C1514 545 1501 538 1497 527 C1492 517 1495 507 1503 501Z M1517 509 C1527 511 1529 518 1523 524"/>
-        <path class="mural-twig" d="M1467 517 C1457 525 1461 533 1468 537 M1547 553 C1543 562 1534 567 1526 565 M1564 487 C1573 489 1576 499 1571 506"/>
-        <path class="mural-trunk" d="M1494 411 C1485 378 1500 354 1509 325 C1517 293 1504 266 1506 235 C1508 204 1531 180 1530 147 C1528 114 1505 87 1508 56 C1510 27 1529 1 1526 -25"/>
-        <path class="mural-contour" d="M1499 411 C1490 378 1504 354 1513 326 C1522 295 1508 266 1510 236 C1513 204 1535 180 1534 147"/>
-        <path class="mural-branch" d="M1510 328 C1542 316 1560 290 1577 263 C1592 237 1607 223 1632 218 M1577 263 C1573 238 1558 218 1542 212 M1592 243 C1608 247 1622 252 1634 266"/>
-        <path class="mural-branch" d="M1507 235 C1475 224 1455 199 1444 172 C1435 147 1412 130 1386 124 M1444 172 C1425 179 1404 174 1389 160 M1456 195 C1474 186 1480 167 1480 152"/>
-        <path class="mural-branch" d="M1530 147 C1559 133 1578 112 1588 89 C1600 64 1624 51 1648 49 M1577 109 C1573 88 1555 69 1539 65 M1597 71 C1606 78 1617 88 1635 91"/>
-        <path class="mural-twig" d="M1508 56 C1483 44 1465 26 1467 4 M1494 47 C1477 62 1456 63 1442 59 M1517 23 C1544 24 1561 15 1574 -2"/>
-        <path class="mural-trunk" d="M1580 421 C1580 391 1601 373 1629 370 M1621 502 C1644 497 1671 501 1691 515"/>
-        <path class="mural-branch" d="M1585 400 C1567 388 1557 367 1558 349 M1601 379 C1610 357 1606 335 1620 315"/>
-        <path class="mural-trunk" d="M1453 445 C1432 413 1395 402 1364 376 C1339 355 1318 327 1288 318 C1263 309 1238 312 1210 299"/>
-        <path class="mural-branch" d="M1394 401 C1393 381 1403 362 1421 353 M1364 376 C1335 384 1308 378 1285 359 M1288 318 C1283 295 1289 273 1305 253"/>
-        <!-- The basal tree continues past the bottom and sideways behind the text. -->
-        <path class="mural-trunk" d="M1505 641 C1508 670 1492 696 1495 724 C1498 755 1525 777 1519 806 C1512 840 1485 858 1484 887 C1484 904 1491 917 1499 928"/>
-        <path class="mural-contour" d="M1509 640 C1512 670 1497 695 1500 724 C1503 753 1530 776 1524 805 C1517 840 1491 858 1489 887"/>
-        <path class="mural-branch" d="M1495 724 C1460 717 1440 694 1417 674 C1392 653 1362 648 1333 651 M1432 686 C1422 708 1402 723 1379 728 M1417 674 C1421 652 1410 629 1395 615"/>
-        <path class="mural-branch" d="M1519 806 C1553 797 1578 778 1592 750 C1607 722 1635 707 1663 711 M1574 779 C1577 801 1594 817 1618 825 M1592 751 C1579 732 1563 725 1545 725"/>
-        <path class="mural-twig" d="M1487 866 C1464 860 1438 875 1431 896 M1484 885 C1468 907 1473 922 1480 934 M1525 805 C1546 824 1543 848 1556 865"/>
-        <path class="mural-branch" d="M1587 589 C1608 613 1634 621 1663 617 M1417 603 C1387 615 1368 633 1358 660"/>
-      </g>
-      <!-- Fine synaptic endings, sheath accents, and cell-like marks are integrated into the field. -->
-      <g class="mural-detail">
-        <path stroke="var(--mural-violet)" d="M1417 309 C1434 304 1446 314 1450 324 C1454 334 1447 341 1438 338 C1429 335 1428 325 1434 318"/>
-        <path stroke="var(--mural-teal)" d="M1328 527 C1342 519 1358 526 1365 538 C1371 550 1369 558 1358 560 C1345 562 1337 548 1345 538"/>
-        <path stroke="var(--mural-violet)" d="M27 733 C19 740 19 752 27 755 C34 759 41 752 38 742 C36 736 33 733 27 733Z M1593 749 C1583 741 1577 750 1582 758 C1587 766 1598 759 1593 749Z"/>
-        <path stroke="var(--mural-blue)" d="M91 624 C95 618 100 617 103 623 M89 633 C94 628 100 630 103 635 M1509 286 C1514 285 1519 288 1521 293 M1510 297 C1515 295 1520 299 1521 303"/>
-        <g class="mural-dots">
-          <circle cx="108" cy="435" r="1.7"/><circle cx="165" cy="461" r="1.45"/><circle cx="195" cy="398" r="1.3"/>
-          <circle cx="39" cy="723" r="1.35"/><circle cx="42" cy="727" r="1"/><circle cx="1519" cy="550" r="1.6"/>
-          <circle cx="1549" cy="475" r="1.4"/><circle cx="1468" cy="535" r="1.4"/><circle cx="1581" cy="744" r="1.15"/>
+        <path class="mural-trunk" d="M1461 477 C1478 456 1476 430 1494 407 C1510 386 1538 383 1549 362"/>
+        <path class="mural-branch" d="M1494 407 C1485 385 1491 368 1507 354"/>
+        <path class="mural-twig" d="M1519 389 C1526 373 1525 357 1520 343"/>
+        <path class="mural-trunk" d="M1461 477 C1483 478 1508 492 1524 510 C1540 528 1550 539 1572 540"/>
+        <path class="mural-branch" d="M1524 510 C1534 496 1541 482 1558 476"/>
+        <path class="mural-trunk" d="M1461 477 C1464 504 1450 530 1457 557 C1464 586 1487 600 1490 621"/>
+        <path class="mural-branch" d="M1457 557 C1437 571 1434 593 1437 609"/>
+        <g class="mural-boutons">
+          <path d="M1546 360 C1547 354 1554 354 1557 359 C1560 364 1555 369 1551 368 C1547 367 1545 365 1546 360Z"/>
+          <path d="M1504 353 C1504 348 1510 346 1513 350 C1517 354 1513 359 1508 358 C1505 357 1504 355 1504 353Z"/>
+          <path d="M1571 537 C1577 535 1582 539 1580 544 C1578 549 1572 549 1569 545 C1567 541 1568 539 1571 537Z"/>
+          <path d="M1490 618 C1496 618 1499 624 1495 628 C1490 631 1485 628 1485 623 C1485 621 1488 619 1490 618Z"/>
         </g>
+        <g class="mural-dots"><circle cx="1559" cy="353" r="1.3"/><circle cx="1564" cy="349" r="1"/><circle cx="1585" cy="541" r="1.3"/><circle cx="1590" cy="538" r=".9"/><circle cx="1493" cy="632" r="1.2"/></g>
       </g>
     </svg>
   </div>
