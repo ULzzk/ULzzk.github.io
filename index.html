@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="interactions.css?v=20270101b">
   <script defer src="site.js?v=20261230"></script>
   <script defer src="interactions.js?v=20270101b"></script>
+  <link rel="stylesheet" href="life-flow.css?v=20270101">
+  <script defer src="life-flow.js?v=20270101"></script>
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
   <script defer src="brain.js?v=20261225f"></script>
@@ -53,6 +55,30 @@
     </div>
   </header>
       <div class="page-sketches" aria-hidden="true">
+        <svg class="sketch-flow" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="flow-left-ink" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--sketch-ice)"/><stop offset="1" stop-color="var(--sketch-mint)"/>
+            </linearGradient>
+            <linearGradient id="flow-right-ink" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--sketch-lavender)"/><stop offset="1" stop-color="var(--sketch-mint)"/>
+            </linearGradient>
+          </defs>
+          <g class="flow-side" data-side="left">
+            <path class="flow-wash" stroke="url(#flow-left-ink)"/>
+            <path class="flow-thread" stroke="url(#flow-left-ink)"/>
+            <path class="flow-echo" stroke="url(#flow-left-ink)"/>
+            <path class="flow-trace" stroke="url(#flow-left-ink)" pathLength="100"/>
+            <circle class="flow-tip" r="1.65" fill="var(--sketch-mint)"/>
+          </g>
+          <g class="flow-side" data-side="right">
+            <path class="flow-wash" stroke="url(#flow-right-ink)"/>
+            <path class="flow-thread" stroke="url(#flow-right-ink)"/>
+            <path class="flow-echo" stroke="url(#flow-right-ink)"/>
+            <path class="flow-trace" stroke="url(#flow-right-ink)" pathLength="100"/>
+            <circle class="flow-tip" r="1.65" fill="var(--sketch-lavender)"/>
+          </g>
+        </svg>
         <svg class="sketch-neuron" viewBox="0 0 240 170" aria-hidden="true" focusable="false">
           <g fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path stroke-width="1.8" d="M110 84 C99 73 91 76 83 84 C77 90 70 92 71 102 C73 113 86 117 99 113 C111 109 118 99 110 84Z"/>
