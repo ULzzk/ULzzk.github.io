@@ -159,7 +159,7 @@ dialog [role=status]:not(:empty){margin-top:10px;color:var(--blue)}
   --sketch-ice:#8daebf;--sketch-lavender:#a1afd2;--sketch-mint:#8fbfb8;
   --gutter:calc((100% - min(1120px,86%))/2);
   --sketch-size:clamp(36px,calc(var(--gutter) - 32px),184px);
-  --sketch-inset:max(5px,calc(var(--gutter) - var(--sketch-size) - 24px))}
+  --sketch-inset:max(5px,min(20px,calc(var(--gutter) - var(--sketch-size) - 24px)),calc(var(--gutter) - var(--sketch-size) - 56px))}
 :root[data-theme=dark] .page-sketches{--sketch-ice:#6f94ae;--sketch-lavender:#8c95c1;--sketch-mint:#77a9a5}
 .page-sketches svg{position:absolute;width:var(--sketch-size);height:auto;fill:none;stroke:currentColor;opacity:.78}
 .page-sketches .sketch-ice{stroke:var(--sketch-ice)}
