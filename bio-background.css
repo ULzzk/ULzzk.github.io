@@ -2,13 +2,13 @@
    The scaled drawing never overlaps the text column. */
 .bio-wallpaper{
   --bio-gutter:calc((100vw - min(1120px,86vw))/2);
-  --bio-art-width:min(69vw,calc(var(--bio-gutter)*3.6),calc(69vh*1.777));
+  --bio-art-width:min(69vw,calc(var(--bio-gutter)*3.6),calc(91vh*1.286));
   position:fixed;inset:0;z-index:2;pointer-events:none;display:none;
   overflow:hidden;opacity:.86;
 }
 .bio-wallpaper::before,.bio-wallpaper::after{
   content:"";position:absolute;top:0;bottom:0;width:var(--bio-gutter);
-  background-image:url("image/bio-background.svg?v=20270101b");
+  background-image:url("image/bio-background.svg?v=20270101c");
   background-repeat:no-repeat;background-size:var(--bio-art-width) auto;
 }
 .bio-wallpaper::before{
