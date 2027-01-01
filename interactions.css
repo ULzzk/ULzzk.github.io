@@ -1,0 +1,33 @@
+/* Optional, low-key interactions. Keep the original palette and layout. */
+.brand-avatar{position:relative;display:inline-flex;flex:none;isolation:isolate}
+.avatar-blink{position:absolute;inset:0;width:100%;height:100%;stroke:none;opacity:0;pointer-events:none}
+.brand-avatar.avatar-playing{animation:avatar-nod .62s cubic-bezier(.2,.7,.3,1)}
+.brand-avatar.avatar-playing .avatar-blink{animation:avatar-blink .62s linear}
+@keyframes avatar-nod{0%,100%{transform:rotate(0)}22%{transform:rotate(-8deg) scale(1.035)}48%{transform:rotate(5deg)}74%{transform:rotate(-2deg)}}
+@keyframes avatar-blink{0%,21%,43%,100%{opacity:0}23%,41%{opacity:1}}
+
+.page-sketches svg{transition:opacity .36s ease,filter .36s ease}
+.page-sketches svg.sketch-near{opacity:.97;filter:drop-shadow(0 0 3px color-mix(in srgb,currentColor 35%,transparent))}
+:root[data-theme=dark] .page-sketches svg.sketch-near{opacity:.83}
+.neuron-pulse{opacity:0;stroke:#568eaf;stroke-width:2.9;stroke-dasharray:13 87;stroke-dashoffset:13;pointer-events:none}
+:root[data-theme=dark] .neuron-pulse{stroke:#a4d4e2}
+.sketch-neuron.pulse-playing .neuron-pulse{animation:neuron-signal 1.08s ease-out}
+@keyframes neuron-signal{0%{opacity:0;stroke-dashoffset:13}15%{opacity:.95}78%{opacity:.95}100%{opacity:0;stroke-dashoffset:-100}}
+
+@media(min-width:821px){
+  nav.nav-slide{position:relative;isolation:isolate}
+  nav.nav-slide::before{
+    content:"";position:absolute;z-index:0;pointer-events:none;top:var(--nav-y,3px);left:0;
+    width:var(--nav-w,0px);height:var(--nav-h,34px);transform:translateX(var(--nav-x,0px));
+    border-radius:999px;background:color-mix(in srgb,var(--paper) 92%,var(--wash));box-shadow:0 1px 5px #10214318;
+  }
+  :root[data-theme=dark] nav.nav-slide::before{background:color-mix(in srgb,var(--wash) 75%,var(--paper));box-shadow:0 1px 5px #0004}
+  nav.nav-slide.nav-slide-ready::before{transition:transform .38s cubic-bezier(.22,.8,.23,1),width .38s cubic-bezier(.22,.8,.23,1)}
+  nav.nav-slide a{z-index:1}
+  nav.nav-slide a[aria-current]{background:transparent;box-shadow:none}
+  :root[data-theme=dark] nav.nav-slide a[aria-current]{background:transparent;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .brand-avatar.avatar-playing,.brand-avatar.avatar-playing .avatar-blink,.sketch-neuron.pulse-playing .neuron-pulse{animation:none}
+  .page-sketches svg,nav.nav-slide.nav-slide-ready::before{transition:none}
+}

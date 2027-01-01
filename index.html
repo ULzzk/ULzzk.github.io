@@ -17,7 +17,9 @@
   <link rel="stylesheet" href="style.css?v=20261231d">
   <link rel="stylesheet" href="brain-lab.css?v=20261231c">
   <link rel="stylesheet" href="aesthetic.css?v=20261231b">
+  <link rel="stylesheet" href="interactions.css?v=20270101">
   <script defer src="site.js?v=20261230"></script>
+  <script defer src="interactions.js?v=20270101"></script>
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
   <script defer src="brain.js?v=20261225f"></script>
@@ -32,7 +34,7 @@
   </svg>
   <header>
     <div class="wrap bar">
-      <a class="brand" href="#about"><img src="image/pixel-avatar.png" width="42" height="42" alt=""><span>Zekai Zhan</span></a>
+      <a class="brand" href="#about"><i class="brand-avatar" aria-hidden="true"><img src="image/pixel-avatar.png" width="42" height="42" alt=""><svg class="avatar-blink" viewBox="0 0 192 192" aria-hidden="true"><path fill="#fceee5" d="M59 102H79V111H80V141H59V130H55V122H59Z M112 102H130V122H134V138H112Z"/><path fill="#514054" d="M59 121H63V125H76V121H80V128H76V130H63V128H59Z M112 121H116V125H129V121H133V128H129V130H116V128H112Z"/></svg></i><span>Zekai Zhan</span></a>
       <nav id="navigation" aria-label="Main">
         <a href="#about" aria-current="location">About</a>
         <a href="#publications">Publications</a>
@@ -64,6 +66,7 @@
             <path stroke-width="1.5" d="M78 111 C61 115 54 130 41 136 C31 141 24 145 17 154"/>
             <path class="sketch-lavender" stroke-width="1.1" d="M50 129 C43 126 35 128 27 121 M41 136 C40 145 45 150 43 159"/>
             <path stroke-width="1.8" d="M108 108 C125 115 137 117 150 123 C166 130 179 128 195 140 C205 146 211 152 226 150"/>
+            <path class="neuron-pulse" pathLength="100" d="M108 108 C125 115 137 117 150 123 C166 130 179 128 195 140 C205 146 211 152 226 150"/>
             <path class="sketch-mint" stroke-width="1.15" d="M195 140 C205 138 213 132 220 133 M210 150 C215 159 223 161 230 163"/>
             <path stroke-width=".75" opacity=".37" d="M108 105 C127 112 141 120 151 121 C166 129 180 126 196 138 M77 86 C64 73 58 64 52 53 M92 79 C90 62 96 49 100 37"/>
             <circle class="sketch-lavender" cx="92" cy="96" r="4.2" stroke-width="1.0" opacity=".8"/>
