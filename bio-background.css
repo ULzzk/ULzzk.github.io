@@ -1,14 +1,14 @@
-/* Owner-approved composition. Use the same original artwork for the
-   two exposed edges; the content column is intentionally never covered. */
+/* Original vector lines retain the approved cell / neuron composition.
+   The scaled drawing never overlaps the text column. */
 .bio-wallpaper{
   --bio-gutter:calc((100vw - min(1120px,86vw))/2);
-  --bio-art-width:min(100vw,calc(var(--bio-gutter)*5.25),calc(100vh*1.777));
+  --bio-art-width:min(69vw,calc(var(--bio-gutter)*3.6),calc(69vh*1.777));
   position:fixed;inset:0;z-index:2;pointer-events:none;display:none;
-  overflow:hidden;mix-blend-mode:multiply;opacity:.88;
+  overflow:hidden;opacity:.86;
 }
 .bio-wallpaper::before,.bio-wallpaper::after{
   content:"";position:absolute;top:0;bottom:0;width:var(--bio-gutter);
-  background-image:url("image/bio-background.png?v=20270101");
+  background-image:url("image/bio-background.svg?v=20270101b");
   background-repeat:no-repeat;background-size:var(--bio-art-width) auto;
 }
 .bio-wallpaper::before{
@@ -21,12 +21,7 @@
   -webkit-mask-image:linear-gradient(270deg,#000 0,#000 calc(100% - 17px),transparent 100%);
   mask-image:linear-gradient(270deg,#000 0,#000 calc(100% - 17px),transparent 100%);
 }
-:root[data-theme=dark] .bio-wallpaper{
-  mix-blend-mode:screen;opacity:.64;
-}
-:root[data-theme=dark] .bio-wallpaper::before,:root[data-theme=dark] .bio-wallpaper::after{
-  filter:invert(1) hue-rotate(180deg) saturate(.75);
-}
+:root[data-theme=dark] .bio-wallpaper{opacity:.48}
 @media(min-width:1100px) and (min-height:550px){
   .bio-wallpaper{display:block}
 }
