@@ -1,0 +1,30 @@
+/* A single original neural-tissue drawing, seen through the margins of the page.
+   The centre remains completely transparent, as though the content covers the art. */
+.neural-mural{
+  --mural-blue:#91adbf;--mural-teal:#8bb9b4;--mural-violet:#a4afd0;
+  --mural-gutter:calc((100% - min(1120px,86%))/2);
+  --mural-visible:calc(var(--mural-gutter) - 21px);
+  position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;display:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 var(--mural-visible),transparent var(--mural-gutter),transparent calc(100% - var(--mural-gutter)),#000 calc(100% - var(--mural-visible)),#000 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 var(--mural-visible),transparent var(--mural-gutter),transparent calc(100% - var(--mural-gutter)),#000 calc(100% - var(--mural-visible)),#000 100%);
+}
+.neural-mural svg{width:100%;height:100%;display:block;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.76}
+.neural-mural path,.neural-mural circle{vector-effect:non-scaling-stroke}
+.neural-mural .mural-distance{stroke:var(--mural-violet);stroke-width:.78;opacity:.38}
+.neural-mural .mural-cool{stroke:var(--mural-blue)}
+.neural-mural .mural-warmcool{stroke:var(--mural-teal)}
+.neural-mural .mural-body{stroke-width:1.65;fill:color-mix(in srgb,currentColor 2%,transparent)}
+.neural-mural .mural-inner{stroke-width:1.05;opacity:.69;stroke:var(--mural-violet)}
+.neural-mural .mural-organelle{stroke-width:.95;stroke:var(--mural-teal);opacity:.81}
+.neural-mural .mural-trunk{stroke-width:1.52}
+.neural-mural .mural-contour{stroke-width:.76;opacity:.53}
+.neural-mural .mural-branch{stroke-width:1.07}
+.neural-mural .mural-twig{stroke-width:.8;stroke:var(--mural-violet);opacity:.73}
+.neural-mural .mural-detail{stroke-width:.85;opacity:.7}
+.neural-mural .mural-dots{fill:var(--mural-violet);stroke:none;opacity:.65}
+:root[data-theme=dark] .neural-mural{
+  --mural-blue:#7c9bb7;--mural-teal:#77a9a6;--mural-violet:#909cc1;
+}
+:root[data-theme=dark] .neural-mural svg{opacity:.49}
+@media(min-width:1100px) and (min-height:550px){.neural-mural{display:block}}
+@media print{.neural-mural{display:none!important}}
