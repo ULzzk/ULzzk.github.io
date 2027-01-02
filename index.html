@@ -23,6 +23,7 @@
   <script defer src="image/cortex.js"></script>
   <script defer src="image/atlas.js"></script>
   <script defer src="brain.js?v=20261225f"></script>
+  <script defer src="analytics.js?v=20270102a"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -199,7 +200,7 @@
       <h2>Get in touch</h2>
       <p>Questions about TriDim or ideas for a collaboration? I’d love to hear from you.</p>
       <div class="address"><a href="mailto:12511504@mail.sustech.edu.cn">12511504@mail.sustech.edu.cn</a><button id="copy-email" aria-label="Copy email address"><svg><use href="#copy"/></svg></button></div>
-      <div class="closing"><span>© 2026 Zekai Zhan</span><a href="#about"><span>Back to top</span><svg><use href="#arrow"/></svg></a></div>
+      <div class="closing"><span>© 2026 Zekai Zhan <button type="button" id="analytics-privacy" style="background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:0 0 0 8px">Privacy · Anonymous analytics</button></span><a href="#about"><span>Back to top</span><svg><use href="#arrow"/></svg></a></div>
     </div>
   </footer>
   <dialog aria-labelledby="citation-title">
@@ -216,6 +217,12 @@
 }</pre>
     <button class="btn primary" id="copy-bib"><svg><use href="#copy"/></svg><span>Copy BibTeX</span></button>
     <div role="status"></div>
+  </dialog>
+  <dialog id="analytics-privacy-dialog" aria-labelledby="analytics-privacy-title">
+    <div class="dialog-head"><h3 id="analytics-privacy-title">Analytics &amp; privacy</h3></div>
+    <div id="analytics-description" style="color:var(--body);line-height:1.7;margin:0 0 14px"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><input type="checkbox" id="analytics-opt-out"><span id="analytics-opt-label">Opt out of future analytics</span></label>
+    <button type="button" class="btn primary" id="analytics-close">Close</button>
   </dialog>
   <div role="status" id="toast"></div>
 </body>
